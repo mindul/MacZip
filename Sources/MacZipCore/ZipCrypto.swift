@@ -80,15 +80,18 @@ public struct ZipCryptoDecryptor {
 }
 
 public enum ZipPassword {
-    /// 비밀번호 바이트 후보: UTF-8, 그리고 (다르고 표현 가능하면) CP949.
+    /// 비밀번호 바이트 후보: UTF-8, (다르고 표현 가능하면) CP949,
+    /// 그리고 한글이 들어 있으면 두벌식 자판으로 친 영문 키(`ㅏ1234` → `k1234`). 첫 후보는 항상 UTF-8.
     public static func candidates(_ password: String) -> [[UInt8]] {
-        let utf8 = Array(password.utf8)
-        var result = [utf8]
+        var result = [Array(password.utf8)]
         if let cp949 = password.data(using: TextEncodings.cp949, allowLossyConversion: false) {
-            let bytes = Array(cp949)
-            if bytes != utf8 { result.append(bytes) }
+            result.append(Array(cp949))
         }
-        return result
+        if let keys = KoreanKeyboard.qwertyKeys(for: password) {
+            result.append(Array(keys.utf8))
+        }
+        var seen = Set<[UInt8]>()
+        return result.filter { seen.insert($0).inserted }
     }
 }
 

@@ -43,9 +43,10 @@ func zipCryptoChecks() {
         // 비밀번호 후보
         Harness.expectEqual(ZipPassword.candidates("abc"), [[0x61, 0x62, 0x63]], "ASCII 후보")
         let ko = ZipPassword.candidates("한글")
-        Harness.expectEqual(ko.count, 2, "한글 후보 수")
+        Harness.expectEqual(ko.count, 3, "한글 후보 수")
         Harness.expectEqual(ko.first ?? [], Array("한글".utf8), "첫 후보 UTF-8")
-        Harness.expectEqual(ko.last?.count ?? 0, 4, "둘째 후보 CP949 4바이트")
+        Harness.expectEqual(ko.count > 1 ? ko[1].count : 0, 4, "둘째 후보 CP949 4바이트")
+        Harness.expectEqual(ko.last ?? [], Array("gksrmf".utf8), "셋째 후보 두벌식 영문 키")
         Harness.expectEqual(ZipPassword.candidates("🙂"), [Array("🙂".utf8)], "CP949 불가 문자는 UTF-8만")
     }
 }

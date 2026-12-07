@@ -28,3 +28,38 @@ func passwordEntryChecks() {
         Harness.expect(KeyboardSwitchPolicy.shouldSwitchToASCII(isASCIICapable: false, languages: ["ja"]), "다른 비ASCII 입력기도 전환")
     }
 }
+
+/// 한글 자판 상태에서 영문 비밀번호를 친 경우(예: k1234 → ㅏ1234)에도 풀리는지.
+func koreanKeyboardPasswordChecks() {
+    Harness.suite("한글 자판으로 친 비밀번호") {
+        // 두벌식 → 실제로 누른 영문 키
+        Harness.expectEqual(KoreanKeyboard.qwertyKeys(for: "ㅏ1234"), "k1234", "홀모음")
+        Harness.expectEqual(KoreanKeyboard.qwertyKeys(for: "가나다"), "rkskek", "음절")
+        Harness.expectEqual(KoreanKeyboard.qwertyKeys(for: "닭왜ㅃ쀍"), "ekfrdhoQQnpfr", "겹받침·겹모음·쌍자음")
+        Harness.expectEqual(KoreanKeyboard.qwertyKeys(for: "ㅒㅖ!pw"), "OP!pw", "Shift 모음, 한글 외 문자는 그대로")
+        Harness.expectEqual(KoreanKeyboard.qwertyKeys(for: "가나다".decomposedStringWithCanonicalMapping), "rkskek", "NFD 입력")
+        Harness.expectEqual(KoreanKeyboard.qwertyKeys(for: "abc123"), nil, "한글이 없으면 변환 없음")
+        Harness.expect(ZipPassword.candidates("ㅏ1234").contains(Array("k1234".utf8)), "풀기 후보에 영문 키 포함")
+        Harness.expectEqual(ZipPassword.candidates("k1234"), [Array("k1234".utf8)], "영문 비밀번호는 후보 하나")
+
+        try withTempDir { dir in
+            let src = dir.appendingPathComponent("a.txt")
+            try Data("내용".utf8).write(to: src)
+            for method in [EncryptionMethod.aes256, .zipCrypto] {
+                let zip = dir.appendingPathComponent("\(method).zip")
+                let w = try ZipWriter(destination: zip)
+                try w.addFile(at: src, entryName: "a.txt", password: "k1234", encryption: method,
+                              isCancelled: { false }, bytesProcessed: { _ in })
+                try w.finish()
+                let r = try ZipReader(url: zip)
+                let dest = dir.appendingPathComponent("out-\(method)")
+                try r.extract(r.entries[0], to: dest, password: "ㅏ1234", isCancelled: { false }, bytesProcessed: { _ in })
+                Harness.expect((try? Data(contentsOf: dest)) == Data("내용".utf8), "\(method): 한글 자판으로 친 비밀번호로 풀림")
+                Harness.expectThrows({
+                    try r.extract(r.entries[0], to: dir.appendingPathComponent("bad-\(method)"), password: "ㅏ1235",
+                                  isCancelled: { false }, bytesProcessed: { _ in })
+                }, matching: { $0 is ZipError }, "\(method): 틀린 비밀번호는 여전히 실패")
+            }
+        }
+    }
+}
