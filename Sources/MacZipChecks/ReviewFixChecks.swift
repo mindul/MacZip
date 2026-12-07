@@ -69,7 +69,9 @@ func reviewFixChecks() {
             Harness.expect(aes.failureSummary?.contains("AES 암호화는 지원하지 않습니다") == true, "AES 사유 표시: \(aes.failureSummary ?? "nil")")
             let lzma = try extract(rawZip([RawZipEntry(nameBytes: Array("l.txt".utf8), data: Data("x".utf8), method: 14)]))
             Harness.expect(lzma.failureSummary?.contains("지원하지 않는 압축 방식") == true, "압축 방식 사유 표시")
-            Harness.expectEqual(ZipError.wrongPassword.userMessage, "비밀번호가 맞지 않습니다.", "오류 문구")
+            Harness.expect(ZipError.wrongPassword.userMessage.hasPrefix("비밀번호가 맞지 않습니다."), "오류 문구")
+            Harness.expect(ZipError.wrongPassword.userMessage.contains("Caps Lock"), "틀린 비밀번호는 확인할 점 안내")
+            Harness.expect(ZipError.io("x").userMessage.contains("디스크 공간"), "쓰기 실패는 확인할 점 안내")
 
             // (재분류) 비트 3이 켜져 있어도 CRC 상위 바이트를 검사 바이트로 쓴 zip을 연다
             let deviant = try rawZip([RawZipEntry(nameBytes: Array("d.txt".utf8), flags: 0x8, data: blob, passwordBytes: Array("pw".utf8))])

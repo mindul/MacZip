@@ -94,7 +94,7 @@ final class BackgroundCompressor {
             if zipError == .cancelled {
                 appLog.notice("창 없이 압축 취소")
             } else {
-                modal { ui.report("‘\(name)’을(를) 압축할 수 없어요. \(zipError.userMessage)") }
+                modal { ui.report("‘\(name)’을(를) 압축할 수 없어요\n\n\(zipError.userMessage)") }
             }
         }
         next()
@@ -136,10 +136,7 @@ extension BackgroundCompressor.UI {
         return .init(
             report: { message in
                 NSApp.activate(ignoringOtherApps: true)
-                let alert = NSAlert()
-                alert.messageText = "맥집"
-                alert.informativeText = message
-                alert.runModal()
+                NSAlert.report(message).runModal()
             },
             showProgress: { state in panel.update(state) })
     }

@@ -89,10 +89,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         extractor.enqueue(urls)
     }
 
+    /// 종료 요청을 받았지만 창 없이 하던 작업을 정리하느라 미뤄 둔 상태.
+    private var terminationPending = false
+
+    private var isBackgroundBusy: Bool { extractor.isBusy || compressor.isBusy }
+
     /// 창 없이 풀거나 압축하는 작업이 모두 끝났을 때, 열린 창이 없으면 종료한다.
     private func quitIfNoWindow() {
-        guard !(window?.isVisible ?? false), !extractor.isBusy, !compressor.isBusy else { return }
+        if terminationPending {
+            // 미뤄 둔 종료: 작업이 취소되고 임시 폴더가 정리된 뒤에 마저 끝낸다.
+            guard !isBackgroundBusy else { return }
+            terminationPending = false
+            NSApp.reply(toApplicationShouldTerminate: true)
+            return
+        }
+        guard !(window?.isVisible ?? false), !isBackgroundBusy else { return }
         NSApp.terminate(nil)
+    }
+
+    /// 창 없이 하던 작업 도중 종료 요청이 오면, 작업을 취소하고 정리가 끝난 뒤 종료한다
+    /// (바로 끝내면 풀다 만 임시 폴더가 남고 사용자는 아무 안내도 받지 못한다).
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard isBackgroundBusy else { return .terminateNow }
+        appLog.notice("작업 중 종료 요청: 취소 후 종료")
+        terminationPending = true
+        extractor.cancelAll()
+        compressor.cancelAll()
+        return .terminateLater
     }
 
     /// Dock 아이콘을 눌렀을 때 창이 없으면 다시 보여 준다.
@@ -101,6 +124,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
-    /// 창을 닫으면 종료.
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    /// 창을 닫으면 종료. 단, 창 없이 풀거나 압축하는 중에는 끄지 않는다:
+    /// 그때는 비밀번호 창·알림 창이 유일한 창이라, 그 창을 닫자마자 앱이 꺼져 작업이 말없이 끊긴다.
+    /// 작업이 끝나면 quitIfNoWindow가 종료한다.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        if isBackgroundBusy { appLog.notice("마지막 창 닫힘: 작업 중이라 종료하지 않음") }
+        return !isBackgroundBusy
+    }
 }

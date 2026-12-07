@@ -18,17 +18,28 @@ extension ZipError {
     /// 사용자에게 보여 줄 한국어 문장.
     public var userMessage: String {
         switch self {
-        case .notAZip: return "zip 파일이 아니거나 손상되었습니다."
-        case .corrupt: return "압축 파일이 손상되었습니다."
-        case let .unsupportedMethod(m): return "지원하지 않는 압축 방식입니다. (방식 \(m))"
-        case .unsupportedAES: return "AES 암호화는 지원하지 않습니다."
-        case .passwordRequired: return "비밀번호가 필요합니다."
-        case .wrongPassword: return "비밀번호가 맞지 않습니다."
-        case let .crcMismatch(entry): return "파일이 손상되었습니다: \(entry)"
-        case let .unsafePath(name): return "안전하지 않은 경로라서 건너뛰었습니다: \(name)"
-        case .tooLarge: return "4GB 이상의 파일은 지원하지 않습니다."
-        case .cancelled: return "취소했습니다."
-        case let .io(detail): return "파일을 읽거나 쓸 수 없습니다. (\(detail))"
+        case .notAZip:
+            return "zip 파일이 아니거나 손상된 파일입니다. 내려받기가 끝까지 됐는지 확인하고, 다시 받아 보세요."
+        case .corrupt:
+            return "압축 파일이 손상되었습니다. 파일을 다시 받거나, 보낸 사람에게 다시 압축해 달라고 해 주세요."
+        case let .unsupportedMethod(m):
+            return "맥집이 지원하지 않는 압축 방식입니다(방식 \(m)). 다른 압축 프로그램으로 풀어 보세요."
+        case .unsupportedAES:
+            return "맥집이 지원하지 않는 AES 암호화 형식입니다. 다른 압축 프로그램으로 풀어 보세요."
+        case .passwordRequired:
+            return "비밀번호가 필요합니다."
+        case .wrongPassword:
+            return "비밀번호가 맞지 않습니다. Caps Lock이 켜져 있지 않은지, 대소문자를 정확히 입력했는지 확인해 주세요."
+        case let .crcMismatch(entry):
+            return "파일이 손상되었습니다: \(entry). 파일을 다시 받아 보세요."
+        case let .unsafePath(name):
+            return "안전하지 않은 경로라서 건너뛰었습니다: \(name)"
+        case .tooLarge:
+            return "4GB 이상의 파일은 지원하지 않습니다."
+        case .cancelled:
+            return "취소했습니다."
+        case let .io(detail):
+            return "파일을 읽거나 쓸 수 없습니다. 디스크 공간이 충분한지, 이 폴더에 쓸 권한이 있는지 확인해 주세요. (\(detail))"
         }
     }
 

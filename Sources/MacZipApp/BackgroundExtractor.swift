@@ -55,7 +55,7 @@ final class BackgroundExtractor {
         let zips = urls.filter { $0.pathExtension.lowercased() == "zip" }
         appLog.notice("창 없이 풀기 요청: 항목 \(urls.count)개, zip \(zips.count)개")
         guard !zips.isEmpty else {
-            modal { ui.report("zip 파일이 아니라서 풀 수 없어요.") }
+            modal { ui.report("zip 파일이 아니라서 풀 수 없어요\n\n맥집은 .zip 파일만 풀 수 있어요.") }
             if !isBusy { onIdle() }
             return
         }
@@ -94,7 +94,9 @@ final class BackgroundExtractor {
         do {
             info = try Archiver.inspect(zip: zip)
         } catch {
-            modal { ui.report("‘\(name)’을(를) 풀 수 없어요. \(((error as? ZipError) ?? .io(error.localizedDescription)).userMessage)") }
+            let zipError = (error as? ZipError) ?? .io(error.localizedDescription)
+            appLog.notice("창 없이 풀기 준비 실패: \(zipError.logLabel, privacy: .public)")
+            modal { ui.report("‘\(name)’을(를) 풀 수 없어요\n\n\(zipError.userMessage)") }
             next()
             return
         }
@@ -139,7 +141,7 @@ final class BackgroundExtractor {
         case let .success(r):
             appLog.notice("창 없이 풀기 완료: \(r.extractedCount)개, 실패 \(r.failures.count)개")
             if let summary = r.failureSummary {
-                modal { ui.report("‘\(name)’에서 풀지 못한 항목이 있어요.\n\(summary)") }
+                modal { ui.report("‘\(name)’에서 풀지 못한 파일이 있어요\n\n나머지 파일은 ‘\(r.outputFolder.lastPathComponent)’ 폴더에 풀었어요.\n\n\(summary)") }
             }
         case let .failure(error):
             let zipError = (error as? ZipError) ?? .io(error.localizedDescription)
@@ -150,7 +152,8 @@ final class BackgroundExtractor {
             if zipError == .cancelled {
                 appLog.notice("창 없이 풀기 취소")
             } else {
-                modal { ui.report("‘\(name)’을(를) 풀 수 없어요. \(zipError.userMessage)") }
+                appLog.notice("창 없이 풀기 실패: \(zipError.logLabel, privacy: .public)")
+                modal { ui.report("‘\(name)’을(를) 풀 수 없어요\n\n\(zipError.userMessage)") }
             }
         }
         next()
@@ -195,7 +198,9 @@ extension BackgroundExtractor.UI {
                 NSApp.activate(ignoringOtherApps: true)
                 let alert = NSAlert()
                 alert.messageText = retry ? "비밀번호가 맞지 않습니다" : "비밀번호가 필요합니다"
-                alert.informativeText = "‘\(name)’의 비밀번호를 입력하세요."
+                alert.informativeText = retry
+                    ? "‘\(name)’의 비밀번호를 다시 입력하세요.\nCaps Lock이 켜져 있지 않은지, 대소문자를 정확히 입력했는지 확인해 주세요."
+                    : "‘\(name)’의 비밀번호를 입력하세요."
                 let field = ASCIISecureTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
                 alert.accessoryView = field
                 alert.addButton(withTitle: "풀기")
@@ -215,11 +220,24 @@ extension BackgroundExtractor.UI {
             },
             report: { message in
                 NSApp.activate(ignoringOtherApps: true)
-                let alert = NSAlert()
-                alert.messageText = "맥집"
-                alert.informativeText = message
-                alert.runModal()
+                NSAlert.report(message).runModal()
             },
             showProgress: { state in panel.update(state) })
+    }
+}
+
+extension NSAlert {
+    /// 알림 창. 메시지의 첫 문단("\n\n" 앞)은 굵은 제목으로, 나머지는 설명으로 보여 준다.
+    @MainActor static func report(_ message: String) -> NSAlert {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        if let split = message.range(of: "\n\n") {
+            alert.messageText = String(message[..<split.lowerBound])
+            alert.informativeText = String(message[split.upperBound...])
+        } else {
+            alert.messageText = message
+        }
+        alert.addButton(withTitle: "확인")
+        return alert
     }
 }

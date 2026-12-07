@@ -240,7 +240,7 @@ final class AppModel {
         cancelFlag = nil
         switch error {
         case .wrongPassword:
-            passwordError = "비밀번호가 맞지 않습니다."
+            passwordError = error.userMessage
             phase = .needsPassword(urls)
         case .passwordRequired:
             phase = .needsPassword(urls)
