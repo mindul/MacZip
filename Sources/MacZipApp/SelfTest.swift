@@ -59,8 +59,14 @@ enum SelfTest {
         // Finder 우클릭 → '맥집에서 압축하기'(서비스): 창 없이 바로 압축한다.
         var compressIdle = false
         var compressReports: [String] = []
+        var compressPasswordAnswers: [BackgroundCompressor.PasswordChoice?] = []
+        var compressPasswordAsks = 0
         let compressor = BackgroundCompressor(
-            ui: .init(report: { compressReports.append($0) }, showProgress: { _ in }),
+            ui: .init(askPassword: { _ in
+                          compressPasswordAsks += 1
+                          return compressPasswordAnswers.isEmpty ? nil : compressPasswordAnswers.removeFirst()
+                      },
+                      report: { compressReports.append($0) }, showProgress: { _ in }),
             progressDelay: 0,
             onIdle: { compressIdle = true })
         func waitCompressIdle() {
@@ -100,6 +106,36 @@ enum SelfTest {
         provider.compressInMacZip(board, userData: "", error: &serviceError)
         waitCompressIdle()
         check(fm.fileExists(atPath: dir.appendingPathComponent("이미 압축된.zip.zip").path), ".zip도 풀지 않고 압축")
+        check(compressPasswordAsks == 0, "'맥집에서 압축하기'는 비밀번호를 묻지 않음")
+        // '맥집에서 압축하기(암호)': 비밀번호 창에서 받은 비밀번호로 암호를 건다.
+        let secretDir = dir.appendingPathComponent("암호")
+        try? fm.createDirectory(at: secretDir, withIntermediateDirectories: true)
+        let s1 = secretDir.appendingPathComponent("s.txt")
+        try? Data("secret".utf8).write(to: s1)
+        compressIdle = false
+        compressPasswordAnswers = [.init(password: "pw1", encryption: .aes256)]
+        board.clearContents()
+        board.writeObjects([s1 as NSURL])
+        provider.compressWithPasswordInMacZip(board, userData: "", error: &serviceError)
+        waitCompressIdle()
+        check(compressPasswordAsks == 1, "암호 압축은 비밀번호를 물음: \(compressPasswordAsks)")
+        let secretZip = secretDir.appendingPathComponent("s.txt.zip")
+        check((try? Archiver.inspect(zip: secretZip))?.isEncrypted == true, "암호 압축: 암호가 걸린 zip")
+        if fm.fileExists(atPath: secretZip.path) {
+            check((try? Archiver.extract(zip: secretZip, password: "pw1", progress: { _ in }, isCancelled: { false })) != nil,
+                  "암호 압축: 입력한 비밀번호로 풀림")
+        }
+        // 비밀번호 창에서 [취소]하면 zip을 만들지 않고 알림도 없다.
+        compressIdle = false
+        compressPasswordAnswers = [nil]
+        let s2 = secretDir.appendingPathComponent("t.txt")
+        try? Data("t".utf8).write(to: s2)
+        board.clearContents()
+        board.writeObjects([s2 as NSURL])
+        provider.compressWithPasswordInMacZip(board, userData: "", error: &serviceError)
+        waitCompressIdle()
+        check(compressIdle, "암호 압축 취소: 끝까지 진행")
+        check(!fm.fileExists(atPath: secretDir.appendingPathComponent("t.txt.zip").path), "암호 압축 취소: zip을 만들지 않음")
         check(compressReports.isEmpty, "압축 성공하면 알림 없음: \(compressReports)")
         check({ if case .idle = model.phase { return true }; return false }(), "창 없이 압축은 창 상태를 바꾸지 않음")
 

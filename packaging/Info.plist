@@ -35,9 +35,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.13</string>
+	<string>1.14</string>
 	<key>CFBundleVersion</key>
-	<string>15</string>
+	<string>16</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>NSHighResolutionCapable</key>
@@ -52,6 +52,23 @@
 			</dict>
 			<key>NSMessage</key>
 			<string>compressInMacZip</string>
+			<key>NSPortName</key>
+			<string>MacZip</string>
+			<key>NSRequiredContext</key>
+			<dict/>
+			<key>NSSendFileTypes</key>
+			<array>
+				<string>public.item</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSMenuItem</key>
+			<dict>
+				<key>default</key>
+				<string>맥집에서 압축하기(암호)</string>
+			</dict>
+			<key>NSMessage</key>
+			<string>compressWithPasswordInMacZip</string>
 			<key>NSPortName</key>
 			<string>MacZip</string>
 			<key>NSRequiredContext</key>

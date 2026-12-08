@@ -10,6 +10,7 @@ let appLog = Logger(subsystem: "dev.maczip.app", category: "service")
 /// 두 서비스 모두 맥집 창을 띄우지 않는다.
 /// - '맥집에서 압축하기'(compressInMacZip): 고른 항목은 .zip이어도 항상 압축한다.
 ///   하나면 그 이름으로, 여러 개면 상위 폴더 이름으로 바로 zip을 만든다.
+/// - '맥집에서 압축하기(암호)'(compressWithPasswordInMacZip): 위와 같되, 비밀번호 창을 먼저 띄운다.
 /// - '맥집에서 압축 풀기'(extractInMacZip): .zip 파일에만 메뉴가 뜨며, 차례로 푼다.
 final class ServiceProvider: NSObject {
     private let compressor: BackgroundCompressor
@@ -23,6 +24,11 @@ final class ServiceProvider: NSObject {
     @objc func compressInMacZip(_ pasteboard: NSPasteboard, userData: String,
                                 error: AutoreleasingUnsafeMutablePointer<NSString>) {
         handle(pasteboard, error: error) { [compressor] urls in compressor.enqueue(urls) }
+    }
+
+    @objc func compressWithPasswordInMacZip(_ pasteboard: NSPasteboard, userData: String,
+                                            error: AutoreleasingUnsafeMutablePointer<NSString>) {
+        handle(pasteboard, error: error) { [compressor] urls in compressor.enqueue(urls, withPassword: true) }
     }
 
     @objc func extractInMacZip(_ pasteboard: NSPasteboard, userData: String,
