@@ -200,6 +200,22 @@ enum SelfTest {
         } else {
             check(false, "취소 점검용 zip 만들기")
         }
+        // 맥집 창에서 압축하는 중에 종료 요청: 취소하고 정리한 뒤에 종료한다.
+        let delegate = AppDelegate()
+        var terminationReplied = false
+        delegate.replyToTerminate = { terminationReplied = true }
+        delegate.model.handleDrop([bigDir])
+        delegate.model.startCompress()
+        let beforeQuit = Set((try? fm.contentsOfDirectory(atPath: dir.path)) ?? [])
+        check(delegate.applicationShouldTerminate(NSApplication.shared) == .terminateLater, "창에서 작업 중 종료: 정리할 때까지 미룸")
+        let quitDeadline = Date().addingTimeInterval(10)
+        while !terminationReplied, Date() < quitDeadline { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+        check(terminationReplied, "창에서 작업 중 종료: 정리 후 종료")
+        check(!delegate.model.isWorking, "창에서 작업 중 종료: 작업이 멈춤")
+        let quitLeftovers = Set((try? fm.contentsOfDirectory(atPath: dir.path)) ?? []).subtracting(beforeQuit)
+        check(quitLeftovers.isEmpty, "창에서 작업 중 종료: 만들다 만 zip 없음 \(quitLeftovers)")
+        check(delegate.applicationShouldTerminate(NSApplication.shared) == .terminateNow, "작업이 없으면 바로 종료")
+
         // zip이 하나도 없으면 안내
         idle = false
         board.clearContents()

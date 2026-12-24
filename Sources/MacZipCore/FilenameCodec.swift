@@ -24,10 +24,12 @@ public enum FilenameCodec {
     }
 
     /// 압축 파일 전체에 대해 한 번 인코딩을 고른다.
-    /// 순서: UTF-8 플래그 → 유효한 UTF-8 → CP949 → CP437.
+    /// UTF-8 플래그가 있는 이름은 이미 정해져 있으므로 빼고, 나머지 이름만으로 판별한다
+    /// (CP949로 못 쓰는 이름에만 플래그를 켜는 윈도우 프로그램이 있다).
+    /// 순서: 유효한 UTF-8 → CP949 → CP437.
     /// (0x7075 확장 필드는 항목별로 `decode`에서 우선 적용한다.)
     public static func chooseEncoding(_ names: [RawEntryName]) -> NameEncoding {
-        if names.contains(where: { $0.utf8Flag }) { return .utf8 }
+        let names = names.filter { !$0.utf8Flag }
         if names.allSatisfy({ String(bytes: $0.bytes, encoding: .utf8) != nil }) { return .utf8 }
         if names.allSatisfy({ String(bytes: $0.bytes, encoding: TextEncodings.cp949) != nil }) { return .cp949 }
         return .cp437
@@ -39,7 +41,7 @@ public enum FilenameCodec {
             return up.name.precomposedStringWithCanonicalMapping
         }
         let decoded: String?
-        switch encoding {
+        switch name.utf8Flag ? .utf8 : encoding {
         case .utf8:
             decoded = String(bytes: name.bytes, encoding: .utf8)
         case .cp949:

@@ -54,7 +54,8 @@ public final class ZipReader {
         let count = Int(tail.u16(at: eocdRel + 10))
         let cdSize = UInt64(tail.u32(at: eocdRel + 12))
         let cdOffset = UInt64(tail.u32(at: eocdRel + 16))
-        if count == 0xFFFF || cdSize == 0xFFFF_FFFF || cdOffset == 0xFFFF_FFFF { throw ZipError.tooLarge("ZIP64") }
+        if cdSize == 0xFFFF_FFFF || cdOffset == 0xFFFF_FFFF { throw ZipError.tooLarge("ZIP64") }
+        if count == 0xFFFF { throw ZipError.tooManyItems }
         guard cdOffset + cdSize <= eocdPos else { throw ZipError.corrupt("중앙 디렉터리 위치") }
 
         // 중앙 디렉터리 파싱
@@ -239,7 +240,7 @@ public final class ZipReader {
             written += UInt64(d.count)
             if written > entry.uncompressedSize { throw ZipError.corrupt("크기 초과") }
             crc = CRC32.update(crc, d)
-            do { try out.write(contentsOf: d) } catch { throw ZipError.io("쓰기 실패: \(entry.name)") }
+            do { try out.write(contentsOf: d) } catch { throw ZipError.writeFailure(error, "쓰기 실패: \(entry.name)") }
             bytesProcessed(Int64(d.count))
         }
 

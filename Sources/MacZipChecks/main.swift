@@ -18,5 +18,6 @@ aesChecks()
 extractLayoutChecks()
 quarantineChecks()
 symlinkChecks()
+robustnessChecks()
 
 Harness.finish()

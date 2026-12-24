@@ -95,30 +95,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         extractor.enqueue(urls)
     }
 
-    /// 종료 요청을 받았지만 창 없이 하던 작업을 정리하느라 미뤄 둔 상태.
+    /// 종료 요청을 받았지만 하던 작업을 정리하느라 미뤄 둔 상태.
     private var terminationPending = false
+    /// 미뤄 둔 종료를 마저 진행한다(자체 점검에서는 바꿔 끼운다).
+    var replyToTerminate: @MainActor () -> Void = { NSApp.reply(toApplicationShouldTerminate: true) }
 
     private var isBackgroundBusy: Bool { extractor.isBusy || compressor.isBusy }
+
+    /// 미뤄 둔 종료: 모든 작업이 취소되고 임시 파일이 정리된 뒤에 마저 끝낸다.
+    private func finishPendingTermination() {
+        guard terminationPending, !isBackgroundBusy, !model.isWorking else { return }
+        terminationPending = false
+        replyToTerminate()
+    }
 
     /// 창 없이 풀거나 압축하는 작업이 모두 끝났을 때, 열린 창이 없으면 종료한다.
     private func quitIfNoWindow() {
         if terminationPending {
-            // 미뤄 둔 종료: 작업이 취소되고 임시 폴더가 정리된 뒤에 마저 끝낸다.
-            guard !isBackgroundBusy else { return }
-            terminationPending = false
-            NSApp.reply(toApplicationShouldTerminate: true)
+            finishPendingTermination()
             return
         }
         guard !(window?.isVisible ?? false), !isBackgroundBusy else { return }
         NSApp.terminate(nil)
     }
 
-    /// 창 없이 하던 작업 도중 종료 요청이 오면, 작업을 취소하고 정리가 끝난 뒤 종료한다
-    /// (바로 끝내면 풀다 만 임시 폴더가 남고 사용자는 아무 안내도 받지 못한다).
+    /// 작업 도중(맥집 창에서 하던 것 포함) 종료 요청이 오면, 작업을 취소하고 정리가 끝난 뒤 종료한다
+    /// (바로 끝내면 만들다 만 임시 파일이 남고 사용자는 아무 안내도 받지 못한다).
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard isBackgroundBusy else { return .terminateNow }
+        guard isBackgroundBusy || model.isWorking else { return .terminateNow }
         appLog.notice("작업 중 종료 요청: 취소 후 종료")
         terminationPending = true
+        model.onWorkEnded = { [weak self] in self?.finishPendingTermination() }
+        model.cancel()
         extractor.cancelAll()
         compressor.cancelAll()
         return .terminateLater

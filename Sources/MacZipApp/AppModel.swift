@@ -64,6 +64,8 @@ final class AppModel {
     private(set) var currentURLs: [URL] = []
     private(set) var workingMode: OperationMode = .compress
     private var cancelFlag: CancelFlag?
+    /// 압축·풀기가 성공·실패·취소로 끝나 임시 파일까지 정리됐을 때.
+    var onWorkEnded: @MainActor () -> Void = {}
     private var archiveIsEncrypted = false
 
     var isWorking: Bool { if case .working = phase { return true } else { return false } }
@@ -213,6 +215,7 @@ final class AppModel {
     }
 
     private func finishCompress(_ r: CompressResult, flag: CancelFlag) {
+        defer { onWorkEnded() }
         guard cancelFlag === flag else { return }
         cancelFlag = nil
         resultURL = r.output
@@ -222,6 +225,7 @@ final class AppModel {
     }
 
     private func finishExtract(_ r: ExtractResult, flag: CancelFlag) {
+        defer { onWorkEnded() }
         appLog.notice("압축 풀기 완료: \(r.extractedCount)개, 실패 \(r.failures.count)개")
         guard cancelFlag === flag else { return }
         cancelFlag = nil
@@ -235,6 +239,7 @@ final class AppModel {
     }
 
     private func fail(_ error: ZipError, urls: [URL], flag: CancelFlag) {
+        defer { onWorkEnded() }
         appLog.notice("작업 실패: \(error.logLabel, privacy: .public)")
         guard cancelFlag === flag else { return }
         cancelFlag = nil

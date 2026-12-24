@@ -30,6 +30,12 @@ func filenameCodecChecks() {
         Harness.expectEqual(names.map { FilenameCodec.decode($0, using: enc) },
                             ["readme.txt", "폴더/문서.hwp", "a/b.txt"], "혼합 디코드")
 
+        // 일부 이름에만 UTF-8 플래그가 있는 zip: 플래그는 그 이름에만 적용하고, 나머지는 따로 판별한다.
+        let mixed = [raw(cp949Bytes("보고서.txt")), raw(Array("사진😀.txt".utf8), flag: true), raw(cp949Bytes("회의록.txt"))]
+        let mixedEncoding = FilenameCodec.chooseEncoding(mixed)
+        Harness.expectEqual(mixed.map { FilenameCodec.decode($0, using: mixedEncoding) },
+                            ["보고서.txt", "사진😀.txt", "회의록.txt"], "플래그가 섞인 zip")
+
         // 디코드 결과는 NFC
         let d = FilenameCodec.decode(raw(Array(nfd.utf8)), using: .utf8)
         Harness.expectEqual(Array(d.unicodeScalars), Array(nfc.unicodeScalars), "디코드 NFC")

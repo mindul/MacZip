@@ -10,11 +10,28 @@ public enum ZipError: Error, Equatable {
     case crcMismatch(entry: String)
     case unsafePath(String)
     case tooLarge(String)
+    case tooManyItems
+    /// 압축할 수 있는 항목이 하나도 없음(심볼릭 링크만 고른 경우).
+    case nothingToCompress
+    /// 하나도 풀지 못함. 값은 사유별로 묶은 문구.
+    case nothingExtracted(String)
+    case diskFull
     case cancelled
     case io(String)
 }
 
 extension ZipError {
+    /// 쓰기 오류를 바꾼다. 디스크가 가득 찬 경우는 다음 항목으로 넘어가지 않도록 따로 구분한다.
+    static func writeFailure(_ error: Error, _ detail: String) -> ZipError {
+        var current: NSError? = error as NSError
+        while let e = current {
+            if e.domain == NSCocoaErrorDomain, e.code == NSFileWriteOutOfSpaceError { return .diskFull }
+            if e.domain == NSPOSIXErrorDomain, e.code == Int(ENOSPC) || e.code == Int(EDQUOT) { return .diskFull }
+            current = e.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+        return .io(detail)
+    }
+
     /// 사용자에게 보여 줄 한국어 문장.
     public var userMessage: String {
         switch self {
@@ -36,6 +53,14 @@ extension ZipError {
             return "안전하지 않은 경로라서 건너뛰었습니다: \(name)"
         case .tooLarge:
             return "4GB 이상의 파일은 지원하지 않습니다."
+        case .tooManyItems:
+            return "항목이 너무 많습니다. 파일과 폴더를 합쳐 65,534개까지만 지원합니다."
+        case .nothingToCompress:
+            return "압축할 수 있는 항목이 없습니다. 심볼릭 링크만 골랐다면 원본 파일이나 폴더를 골라 주세요."
+        case let .nothingExtracted(summary):
+            return "풀 수 있는 파일이 없습니다.\n\(summary)"
+        case .diskFull:
+            return "디스크 공간이 부족합니다. 공간을 비운 뒤 다시 시도해 주세요."
         case .cancelled:
             return "취소했습니다."
         case let .io(detail):
@@ -55,6 +80,10 @@ extension ZipError {
         case .crcMismatch: return "crcMismatch"
         case .unsafePath: return "unsafePath"
         case .tooLarge: return "tooLarge"
+        case .tooManyItems: return "tooManyItems"
+        case .nothingToCompress: return "nothingToCompress"
+        case .nothingExtracted: return "nothingExtracted"
+        case .diskFull: return "diskFull"
         case .cancelled: return "cancelled"
         case .io: return "io"
         }

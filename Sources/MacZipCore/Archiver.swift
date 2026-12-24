@@ -103,8 +103,6 @@ public enum Archiver {
         let fm = FileManager.default
         let parent = first.deletingLastPathComponent()
         let zipName = zipName(for: inputs)
-        let output = UniqueName.url(for: parent.appendingPathComponent(zipName))
-        let outputPath = output.standardizedFileURL.path
 
         // 항목 수집
         var items: [Item] = []
@@ -112,7 +110,7 @@ public enum Archiver {
         var usedRoots = Set<String>()
         for input in inputs {
             if isSymlink(input) { skipped += 1; continue }
-            let rootURL = UniqueName.url(for: URL(fileURLWithPath: "/" + input.lastPathComponent),
+            let rootURL = UniqueName.url(for: URL(fileURLWithPath: "/" + input.lastPathComponent), isDirectory: isDirectory(input),
                                          exists: { usedRoots.contains($0.lastPathComponent.lowercased()) })
             let root = rootURL.lastPathComponent
             usedRoots.insert(root.lowercased())
@@ -132,7 +130,6 @@ public enum Archiver {
                 let name = url.lastPathComponent
                 if name == "__MACOSX" { walker.skipDescendants(); continue }
                 if name == ".DS_Store" || name.hasPrefix("._") { continue }
-                if url.standardizedFileURL.path == outputPath { continue }
                 let values = try? url.resourceValues(forKeys: Set(keys))
                 // 상위 폴더(항상 실제 폴더)만 표준화한다. 대상이 없는 링크는 표준화 결과가 달라(/var ↔ /private/var)
                 // 경로 조각 수가 어긋나기 때문이다.
@@ -158,12 +155,17 @@ public enum Archiver {
             }
         }
 
+        guard !items.isEmpty else { throw ZipError.nothingToCompress }
+
         let total = items.reduce(Int64(0)) { sum, item in
             guard !item.isDirectory, item.linkTarget == nil else { return sum }
             return sum + ((try? fm.attributesOfItem(atPath: item.url.path)[.size] as? NSNumber)?.int64Value ?? 0)
         }
 
-        let writer = try ZipWriter(destination: output)
+        // 다 만든 뒤에 최종 이름으로 바꾼다. 도중에 앱이 꺼져도 깨진 zip이 정상 이름으로 남지 않는다.
+        let temp = parent.appendingPathComponent(".\(UUID().uuidString).maczip-tmp")
+        let output: URL
+        let writer = try ZipWriter(destination: temp)
         var completed: Int64 = 0
         do {
             for item in items {
@@ -188,8 +190,10 @@ public enum Archiver {
                 }
             }
             try writer.finish()
+            output = UniqueName.url(for: parent.appendingPathComponent(zipName))
+            do { try fm.moveItem(at: temp, to: output) } catch { throw ZipError.io("결과를 옮길 수 없음") }
         } catch {
-            try? fm.removeItem(at: output)
+            try? fm.removeItem(at: temp)
             throw asZipError(error)
         }
         return CompressResult(output: output, entryCount: items.count, skippedSymlinks: skipped)
@@ -325,15 +329,21 @@ public enum Archiver {
             if let quarantine, !Quarantine.applyToDirectories(quarantine, in: temp) {
                 throw ZipError.io("보안 표시를 붙일 수 없음")
             }
+            // 하나도 못 풀었으면 빈 폴더를 성공한 것처럼 남기지 않는다.
+            if extracted == 0, !failures.isEmpty {
+                throw ZipError.nothingExtracted(ExtractResult(output: temp, extractedCount: 0, skippedSymlinks: 0,
+                                                              failures: failures).failureSummary ?? "")
+            }
             let final: URL
             if let single = singleRoot(in: temp, entries: entries, links: pendingLinks) {
                 // 폴더나 파일이 하나뿐이면 zip 이름 폴더로 감싸지 않고 꺼내 놓는다.
                 let desired = parent.appendingPathComponent(single.url.lastPathComponent)
-                final = UniqueName.url(for: desired, style: single.isDirectory ? .spaced : .parenthesized)
+                final = UniqueName.url(for: desired, style: single.isDirectory ? .spaced : .parenthesized,
+                                       isDirectory: single.isDirectory)
                 do { try fm.moveItem(at: single.url, to: final) } catch { throw ZipError.io("결과를 옮길 수 없음") }
                 try? fm.removeItem(at: temp)
             } else {
-                final = UniqueName.url(for: parent.appendingPathComponent(base))
+                final = UniqueName.url(for: parent.appendingPathComponent(base), isDirectory: true)
                 do { try fm.moveItem(at: temp, to: final) } catch { throw ZipError.io("결과 폴더를 만들 수 없음") }
             }
             return ExtractResult(output: final, extractedCount: extracted, skippedSymlinks: 0, failures: failures)

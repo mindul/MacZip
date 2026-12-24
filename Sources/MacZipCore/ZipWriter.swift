@@ -42,7 +42,9 @@ public final class ZipWriter {
                         encryption: EncryptionMethod = .zipCrypto,
                         isCancelled: () -> Bool, bytesProcessed: (Int64) -> Void) throws {
         let fm = FileManager.default
+        // FIFO 같은 특수 파일은 여는 순간 멈출 수 있으므로 일반 파일만 연다.
         guard let attrs = try? fm.attributesOfItem(atPath: source.path),
+              attrs[.type] as? FileAttributeType == .typeRegular,
               let input = try? FileHandle(forReadingFrom: source) else {
             throw ZipError.io("읽을 수 없음: \(source.lastPathComponent)")
         }
@@ -150,7 +152,7 @@ public final class ZipWriter {
     }
 
     public func finish() throws {
-        guard count < 0xFFFF else { throw ZipError.tooLarge("ZIP64") }
+        guard count < 0xFFFF else { throw ZipError.tooManyItems }
         let cdOffset = offset
         try write(central)
         guard offset < 0xFFFF_FFFF else { throw ZipError.tooLarge("ZIP64") }
@@ -159,13 +161,13 @@ public final class ZipWriter {
         end.le16(UInt16(count)); end.le16(UInt16(count))
         end.le32(UInt32(central.count)); end.le32(UInt32(cdOffset)); end.le16(0)
         try write(end)
-        do { try handle.synchronize(); try handle.close() } catch { throw ZipError.io("저장 실패") }
+        do { try handle.synchronize(); try handle.close() } catch { throw ZipError.writeFailure(error, "저장 실패") }
     }
 
     // MARK: - 내부
 
     private func write(_ d: Data) throws {
-        do { try handle.write(contentsOf: d) } catch { throw ZipError.io("쓰기 실패") }
+        do { try handle.write(contentsOf: d) } catch { throw ZipError.writeFailure(error, "쓰기 실패") }
         offset += UInt64(d.count)
     }
 
@@ -185,7 +187,7 @@ public final class ZipWriter {
                                csize: UInt32, usize: UInt32, name: Data, external: UInt32, localOffset: UInt64,
                                extra: Data = Data(), versionNeeded: UInt16 = ZipWriter.versionNeeded) throws {
         count += 1
-        guard count < 0xFFFF else { throw ZipError.tooLarge("ZIP64") }
+        guard count < 0xFFFF else { throw ZipError.tooManyItems }
         var c = Data()
         c.le32(ZipSig.central); c.le16(Self.versionMadeBy); c.le16(versionNeeded)
         c.le16(flags); c.le16(method); c.le16(time); c.le16(date)

@@ -37,10 +37,10 @@ public enum PathSafety {
         return ups <= linkComponents.count - 1
     }
 
-    /// `C:`, `c:x` 처럼 드라이브 문자로 시작하는 조각.
+    /// 드라이브 문자뿐인 조각(`C:`). `Q:A.txt`는 Finder에서 `Q/A.txt`로 보이는 평범한 파일 이름이라 막지 않는다.
     private static func isDriveLetter(_ s: String) -> Bool {
         let scalars = Array(s.unicodeScalars)
-        guard scalars.count >= 2, scalars[1] == ":" else { return false }
+        guard scalars.count == 2, scalars[1] == ":" else { return false }
         return CharacterSet.letters.contains(scalars[0]) && scalars[0].isASCII
     }
 }
