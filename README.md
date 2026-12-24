@@ -15,7 +15,7 @@
 
 ## 설치
 
-[최신 버전 dmg 받기](https://github.com/mindul/MacZip/releases/latest/download/MacZip.dmg) (SHA-256 해쉬 : `f1fdce395048392c26d3eb69b42dcd224fd4c43048ecd27e977c961e8cd7174a`) — 예전 버전은 [릴리스 목록](https://github.com/mindul/MacZip/releases)에 있어요.
+[최신 버전 dmg 받기](https://github.com/mindul/MacZip/releases/latest/download/MacZip.dmg) (SHA-256 해쉬 : `bca958e5c8365e53765b3dbbda82c216666153bc84519770d7b67393cf8233d5`) — 예전 버전은 [릴리스 목록](https://github.com/mindul/MacZip/releases)에 있어요.
 
 dmg를 열고 맥집을 Applications 폴더로 옮기면 끝입니다. macOS 14 이상이면 Apple Silicon이든 Intel이든 다 돌아가요.
 
