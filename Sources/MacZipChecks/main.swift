@@ -15,6 +15,7 @@ reviewFixChecks()
 passwordEntryChecks()
 koreanKeyboardPasswordChecks()
 aesChecks()
+extractLayoutChecks()
 quarantineChecks()
 symlinkChecks()
 

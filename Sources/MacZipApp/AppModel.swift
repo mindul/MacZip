@@ -225,8 +225,8 @@ final class AppModel {
         appLog.notice("압축 풀기 완료: \(r.extractedCount)개, 실패 \(r.failures.count)개")
         guard cancelFlag === flag else { return }
         cancelFlag = nil
-        resultURL = r.outputFolder
-        var message = "압축 풀기 완료: \(r.outputFolder.lastPathComponent) (\(r.extractedCount)개 파일)"
+        resultURL = r.output
+        var message = "압축 풀기 완료: \(r.output.lastPathComponent) (\(r.extractedCount)개 파일)"
         if r.skippedSymlinks > 0 { message += "\n심볼릭 링크 \(r.skippedSymlinks)개는 건너뛰었습니다." }
         if let summary = r.failureSummary {
             message += "\n풀지 못한 항목이 있습니다.\n\(summary)"

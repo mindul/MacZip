@@ -141,7 +141,7 @@ final class BackgroundExtractor {
         case let .success(r):
             appLog.notice("창 없이 풀기 완료: \(r.extractedCount)개, 실패 \(r.failures.count)개")
             if let summary = r.failureSummary {
-                modal { ui.report("‘\(name)’에서 풀지 못한 파일이 있어요\n\n나머지 파일은 ‘\(r.outputFolder.lastPathComponent)’ 폴더에 풀었어요.\n\n\(summary)") }
+                modal { ui.report("‘\(name)’에서 풀지 못한 파일이 있어요\n\n나머지 파일은 ‘\(r.output.lastPathComponent)’에 풀었어요.\n\n\(summary)") }
             }
         case let .failure(error):
             let zipError = (error as? ZipError) ?? .io(error.localizedDescription)

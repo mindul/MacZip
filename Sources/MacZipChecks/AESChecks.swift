@@ -71,7 +71,7 @@ func aesChecks() {
                                  matching: { ($0 as? ZipError) == .wrongPassword }, "Archiver 틀린 비밀번호")
             let back = try Archiver.extract(zip: c.output, password: "pw1234", progress: { _ in }, isCancelled: { false })
             Harness.expect(back.failures.isEmpty, "Archiver 해제 실패 없음: \(back.failures.map(\.name))")
-            Harness.expectEqual(sh("/usr/bin/diff", ["-r", src.path, back.outputFolder.appendingPathComponent("src").path]).status, 0, "AES 왕복 diff")
+            Harness.expectEqual(sh("/usr/bin/diff", ["-r", src.path, back.output.path]).status, 0, "AES 왕복 diff")
 
             // 4) 암호문이 손상된 항목만 실패, 나머지는 풀림
             var damaged = try Data(contentsOf: mine)

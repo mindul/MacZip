@@ -61,7 +61,8 @@ func symlinkChecks() {
                 }
                 let x = try Archiver.extract(zip: c.output, password: pw, progress: { _ in }, isCancelled: { false })
                 Harness.expect(x.failures.isEmpty, "실패 없음 (\(label)): \(x.failureSummary ?? "")")
-                let out = x.outputFolder.appendingPathComponent("Demo.app")
+                let out = x.output
+                Harness.expectEqual(out.lastPathComponent, "Demo 2.app", "앱 하나면 감싸지 않음 (\(label))")
                 for (path, target) in links {
                     Harness.expectEqual(linkTarget(out.appendingPathComponent(path)), target, "링크 보존: \(path) (\(label))")
                 }
@@ -71,7 +72,7 @@ func symlinkChecks() {
                                "밖을 가리키는 링크 없음 (\(label))")
                 Harness.expect(!children(dir).contains { $0.contains("maczip") }, "임시 폴더 없음 (\(label))")
                 Harness.expect(!children(out).contains { $0.contains("maczip-link") }, "링크 임시 파일 없음 (\(label))")
-                try fm.removeItem(at: x.outputFolder)
+                try fm.removeItem(at: x.output)
                 try fm.removeItem(at: c.output)
             }
 
@@ -92,7 +93,7 @@ func symlinkChecks() {
                 linkEntry("long", String(repeating: "x", count: 2000)),
             ]).write(to: zip)
             let x = try Archiver.extract(zip: zip, password: nil, progress: { _ in }, isCancelled: { false })
-            let out = x.outputFolder
+            let out = x.output
             Harness.expectEqual(Set(x.failures.map(\.name)), ["abs", "esc", "sub/e", "l", "a/b", "long"], "거부한 링크")
             Harness.expect(x.failures.allSatisfy { if case .unsafePath = $0.error { return true }; return false }, "거부 사유는 안전하지 않은 경로")
             Harness.expectEqual(linkTarget(out.appendingPathComponent("sub/d")), "..", "안전한 링크는 만듦")
@@ -109,7 +110,7 @@ func symlinkChecks() {
             Harness.expectThrows({ _ = try Archiver.extract(zip: encZip, password: "wrong", progress: { _ in }, isCancelled: { false }) },
                                  matching: { ($0 as? ZipError) == .wrongPassword }, "암호 링크: 틀린 비밀번호")
             let ok = try Archiver.extract(zip: encZip, password: "right", progress: { _ in }, isCancelled: { false })
-            Harness.expectEqual(linkTarget(ok.outputFolder.appendingPathComponent("l")), "target", "암호 링크: 맞는 비밀번호")
+            Harness.expectEqual(linkTarget(ok.output.appendingPathComponent("l")), "target", "암호 링크: 맞는 비밀번호")
         }
     }
 }

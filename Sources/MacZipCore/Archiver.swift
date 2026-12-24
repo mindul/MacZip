@@ -36,7 +36,8 @@ public struct CompressResult: Sendable {
 }
 
 public struct ExtractResult: @unchecked Sendable {
-    public let outputFolder: URL
+    /// 풀린 결과. 보통은 폴더이고, 파일 하나만 든 zip이면 그 파일이다.
+    public let output: URL
     public let extractedCount: Int
     public let skippedSymlinks: Int
     public let failures: [(name: String, error: ZipError)]
@@ -213,7 +214,8 @@ public enum Archiver {
         // 인터넷에서 받은 zip이면 그 격리 표시를 풀린 파일·폴더에도 옮긴다(Gatekeeper 검사 유지).
         let quarantine = Quarantine.value(of: zip)
         reader.quarantine = quarantine
-        if reader.entries.contains(where: { $0.needsPassword }), password?.isEmpty ?? true {
+        let entries = withoutMacMetadata(reader.entries)
+        if entries.contains(where: { $0.needsPassword }), password?.isEmpty ?? true {
             throw ZipError.passwordRequired
         }
 
@@ -223,7 +225,7 @@ public enum Archiver {
         do { try fm.createDirectory(at: temp, withIntermediateDirectories: false) }
         catch { throw ZipError.io("폴더를 만들 수 없음: \(parent.lastPathComponent)") }
 
-        let total = Int64(reader.entries.reduce(UInt64(0)) { $0 + $1.uncompressedSize })
+        let total = Int64(entries.reduce(UInt64(0)) { $0 + $1.uncompressedSize })
         var completed: Int64 = 0
         var extracted = 0
         var failures: [(name: String, error: ZipError)] = []
@@ -246,7 +248,7 @@ public enum Archiver {
         }
 
         do {
-            for entry in reader.entries {
+            for entry in entries {
                 if isCancelled() { throw ZipError.cancelled }
                 guard let parts = PathSafety.safeComponents(entry.name) else {
                     failures.append((entry.name, .unsafePath(entry.name)))
@@ -323,9 +325,18 @@ public enum Archiver {
             if let quarantine, !Quarantine.applyToDirectories(quarantine, in: temp) {
                 throw ZipError.io("보안 표시를 붙일 수 없음")
             }
-            let final = UniqueName.url(for: parent.appendingPathComponent(base))
-            do { try fm.moveItem(at: temp, to: final) } catch { throw ZipError.io("결과 폴더를 만들 수 없음") }
-            return ExtractResult(outputFolder: final, extractedCount: extracted, skippedSymlinks: 0, failures: failures)
+            let final: URL
+            if let single = singleRoot(in: temp, entries: entries, links: pendingLinks) {
+                // 폴더나 파일이 하나뿐이면 zip 이름 폴더로 감싸지 않고 꺼내 놓는다.
+                let desired = parent.appendingPathComponent(single.url.lastPathComponent)
+                final = UniqueName.url(for: desired, style: single.isDirectory ? .spaced : .parenthesized)
+                do { try fm.moveItem(at: single.url, to: final) } catch { throw ZipError.io("결과를 옮길 수 없음") }
+                try? fm.removeItem(at: temp)
+            } else {
+                final = UniqueName.url(for: parent.appendingPathComponent(base))
+                do { try fm.moveItem(at: temp, to: final) } catch { throw ZipError.io("결과 폴더를 만들 수 없음") }
+            }
+            return ExtractResult(output: final, extractedCount: extracted, skippedSymlinks: 0, failures: failures)
         } catch {
             try? fm.removeItem(at: temp)
             throw asZipError(error)
@@ -333,6 +344,41 @@ public enum Archiver {
     }
 
     // MARK: 도우미
+
+    /// macOS 기본 압축이 넣는 최상위 `__MACOSX` 폴더(Finder 태그 등 부가 정보)를 뺀다. 그것뿐인 zip이면 그대로 둔다.
+    private static func withoutMacMetadata(_ entries: [ZipEntry]) -> [ZipEntry] {
+        let kept = entries.filter { entry in
+            guard let parts = PathSafety.safeComponents(entry.name), parts[0] == "__MACOSX" else { return true }
+            return parts.count == 1 && !entry.isDirectory   // 이름만 같은 파일은 남긴다
+        }
+        return kept.isEmpty ? entries : kept
+    }
+
+    /// zip 최상위에 폴더 하나 또는 파일 하나만 들어 있으면 임시 폴더 안의 그 항목. 아니면 nil(zip 이름 폴더로 감싼다).
+    private static func singleRoot(in temp: URL, entries: [ZipEntry],
+                                   links: [(name: String, parts: [String], target: String)]) -> (url: URL, isDirectory: Bool)? {
+        // 풀지 못한 항목까지 포함해 판단한다: 여러 개 중 하나만 풀렸을 때 파일 하나짜리 zip으로 보지 않는다.
+        var roots = Set<String>()
+        for entry in entries {
+            guard let root = PathSafety.safeComponents(entry.name)?.first else { return nil }
+            roots.insert(root)
+        }
+        let fm = FileManager.default
+        guard roots.count == 1, let names = try? fm.contentsOfDirectory(atPath: temp.path), names.count == 1,
+              !names[0].hasPrefix(".") else { return nil }   // 숨김 항목만 나오면 풀린 줄 모르므로 폴더로 감싼다
+        let url = temp.appendingPathComponent(names[0])
+        switch (try? fm.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType {
+        case .typeRegular?:
+            return (url, false)
+        case .typeDirectory?:
+            // 바깥 폴더가 사라져도 링크가 남은 폴더 안에 머물러야 한다.
+            guard links.allSatisfy({ PathSafety.isSafeSymlinkTarget($0.target, linkComponents: Array($0.parts.dropFirst())) })
+            else { return nil }
+            return (url, true)
+        default:
+            return nil
+        }
+    }
 
     /// root 아래 parts 위치에 링크를 만든다. 상위 경로가 모두 실제 폴더여야 하며(링크를 거치지 않음),
     /// 같은 이름이 이미 있으면 만들지 않는다. 성공하면 링크 URL.

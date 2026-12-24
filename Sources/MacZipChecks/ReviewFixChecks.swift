@@ -24,7 +24,7 @@ func reviewFixChecks() {
                 RawZipEntry(nameBytes: Array("ok.txt".utf8), data: Data("ok".utf8)),
             ]))
             Harness.expectEqual(failed(bomb), ["bomb.txt", "short.txt"], "크기 불일치 항목 실패")
-            Harness.expectEqual((try? fm.contentsOfDirectory(atPath: bomb.outputFolder.path))?.sorted(), ["ok.txt"], "크기 불일치 파일 없음")
+            Harness.expectEqual((try? fm.contentsOfDirectory(atPath: bomb.output.path))?.sorted(), ["ok.txt"], "크기 불일치 파일 없음")
 
             // Important 2: 한 항목의 파일시스템 충돌은 그 항목만 실패
             let longName = String(repeating: "가", count: 260) + ".txt"   // APFS 한도 255자 초과
@@ -35,7 +35,7 @@ func reviewFixChecks() {
                 RawZipEntry(nameBytes: cp949Bytes(longName), data: Data("3".utf8)),
                 RawZipEntry(nameBytes: Array("b.txt".utf8), data: Data("4".utf8)),
             ]))
-            Harness.expect(fm.fileExists(atPath: clash.outputFolder.appendingPathComponent("b.txt").path), "무관한 항목은 풀림")
+            Harness.expect(fm.fileExists(atPath: clash.output.appendingPathComponent("b.txt").path), "무관한 항목은 풀림")
             Harness.expect(failed(clash).contains("a/x.txt"), "충돌 항목 실패 기록: \(failed(clash))")
             Harness.expect(failed(clash).contains(longName), "너무 긴 이름 실패 기록")
 
@@ -45,7 +45,7 @@ func reviewFixChecks() {
                 RawZipEntry(nameBytes: Array("s2.txt".utf8), data: Data("fine".utf8), passwordBytes: Array("right".utf8)),
             ]), "right")
             Harness.expectEqual(failed(damaged), ["s1.txt"], "손상 항목만 실패")
-            Harness.expect(fm.fileExists(atPath: damaged.outputFolder.appendingPathComponent("s2.txt").path), "정상 암호 항목은 풀림")
+            Harness.expect(fm.fileExists(atPath: damaged.output.appendingPathComponent("s2.txt").path), "정상 암호 항목은 풀림")
             Harness.expectThrows({ _ = try extract(rawZip([
                 RawZipEntry(nameBytes: Array("s.txt".utf8), data: blob, passwordBytes: Array("right".utf8)),
                 RawZipEntry(nameBytes: Array("t.txt".utf8), data: blob, passwordBytes: Array("right".utf8)),
