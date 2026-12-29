@@ -1,7 +1,7 @@
 import Foundation
 
 /// 한글 두벌식 자판 상태에서 친 글자를, 실제로 누른 영문 키로 되돌린다.
-/// 비밀번호 칸은 가려져 보이므로 한글 자판인 줄 모르고 `k1234`를 치면 `ㅏ1234`가 들어간다.
+/// 암호 칸은 가려져 보이므로 한글 자판인 줄 모르고 `k1234`를 치면 `ㅏ1234`가 들어간다.
 public enum KoreanKeyboard {
     private static let initials: [String] = ["r", "R", "s", "e", "E", "f", "a", "q", "Q", "t", "T", "d", "w", "W",
                                              "c", "z", "x", "v", "g"]

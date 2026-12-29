@@ -32,7 +32,7 @@ func aesChecks() {
                 Harness.expect((try? Data(contentsOf: out1.appendingPathComponent(name))) == data, "bsdtar 결과 내용 일치: \(name)")
             }
             let bad = sh("/usr/bin/bsdtar", ["-x", "--passphrase", "wrong", "-f", mine.path, "-C", out1.path])
-            Harness.expect(bad.status != 0, "bsdtar 틀린 비밀번호는 실패")
+            Harness.expect(bad.status != 0, "bsdtar 틀린 암호는 실패")
 
             // 형식: 메서드 99, 0x9901 확장 필드(AE-2, 강도 3=256비트), 암호화 플래그, CRC 0
             let meta = py("""
@@ -60,15 +60,15 @@ func aesChecks() {
                 }
                 let wrongDest = dir.appendingPathComponent("wrong-\(strength)")
                 Harness.expectThrows({ try r.extract(r.entries[1], to: wrongDest, password: "wrong", isCancelled: { false }, bytesProcessed: { _ in }) },
-                                     matching: { ($0 as? ZipError) == .wrongPassword }, "\(strength) 틀린 비밀번호")
-                Harness.expect(!fm.fileExists(atPath: wrongDest.path), "\(strength) 틀린 비밀번호 후 파일 없음")
+                                     matching: { ($0 as? ZipError) == .wrongPassword }, "\(strength) 틀린 암호")
+                Harness.expect(!fm.fileExists(atPath: wrongDest.path), "\(strength) 틀린 암호 후 파일 없음")
             }
 
             // 3) Archiver 왕복 (AES-256)
             let c = try Archiver.compress(inputs: [src], password: "pw1234", encryption: .aes256, progress: { _ in }, isCancelled: { false })
-            Harness.expect(try Archiver.inspect(zip: c.output).isEncrypted, "inspect: AES zip은 비밀번호 필요")
+            Harness.expect(try Archiver.inspect(zip: c.output).isEncrypted, "inspect: AES zip은 암호 필요")
             Harness.expectThrows({ _ = try Archiver.extract(zip: c.output, password: "wrong", progress: { _ in }, isCancelled: { false }) },
-                                 matching: { ($0 as? ZipError) == .wrongPassword }, "Archiver 틀린 비밀번호")
+                                 matching: { ($0 as? ZipError) == .wrongPassword }, "Archiver 틀린 암호")
             let back = try Archiver.extract(zip: c.output, password: "pw1234", progress: { _ in }, isCancelled: { false })
             Harness.expect(back.failures.isEmpty, "Archiver 해제 실패 없음: \(back.failures.map(\.name))")
             Harness.expectEqual(sh("/usr/bin/diff", ["-r", src.path, back.output.path]).status, 0, "AES 왕복 diff")

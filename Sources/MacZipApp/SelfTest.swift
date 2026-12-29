@@ -19,9 +19,16 @@ enum SelfTest {
 
         let model = AppModel()
         check(model.encryption == .aes256, "기본 암호 방식은 AES-256")
-        // 파일 선택 창에서 고른 것과 같은 경로(reset이 비밀번호를 비움)
+        // 파일 선택 창에서 고른 것과 같은 경로(reset이 암호를 비움)
         model.handlePicked([file])
         check({ if case .ready(.compress, _) = model.phase { return true }; return false }(), "선택 후 압축 준비 상태")
+        // 추천 암호: 입력하는 동안 그대로이고, 두 칸에 붙여넣으면 압축할 수 있어야 함
+        let suggestion = model.suggestedPassword
+        check(suggestion.count == PasswordSuggestion.length, "추천 암호 표시")
+        model.updatePassword(suggestion)
+        model.updatePasswordConfirmation(suggestion)
+        check(model.passwordStatus == .ok && !model.rejectedPasswordInput, "추천 암호를 두 칸에 넣으면 일치")
+        check(model.suggestedPassword == suggestion, "입력하는 동안 추천 암호 유지")
         // 허용되지 않는 문자는 걸러져야 함
         model.updatePassword("ab한글c1")
         check(model.password == "abc1", "한글 제거: \(model.password)")
@@ -34,11 +41,13 @@ enum SelfTest {
         check(model.encryption == .zipCrypto, "고른 암호 방식은 초기화 후에도 유지")
         model.encryption = .aes256
         check(model.password.isEmpty && model.passwordConfirmation.isEmpty && !model.rejectedPasswordInput, "초기화")
+        check(model.suggestedPassword.isEmpty, "초기화하면 추천 암호도 비움")
         model.handleDrop([file])
         check({ if case .ready(.compress, _) = model.phase { return true }; return false }(), "끌어다 놓기 후 압축 준비 상태")
+        check(model.suggestedPassword.count == PasswordSuggestion.length && model.suggestedPassword != suggestion, "다시 고르면 새 추천 암호")
         model.reset()
 
-        // 창 없이 푸는 부품: 비밀번호 창·알림 창은 가짜로 바꿔 끼운다(처음엔 틀린 비밀번호, 다음엔 맞는 비밀번호)
+        // 창 없이 푸는 부품: 암호 창·알림 창은 가짜로 바꿔 끼운다(처음엔 틀린 암호, 다음엔 맞는 암호)
         var passwordAnswers = ["wrong", "pw"]
         var passwordAsks: [Bool] = []          // 각 요청의 '다시 묻기' 여부
         var reports: [String] = []
@@ -106,8 +115,8 @@ enum SelfTest {
         provider.compressInMacZip(board, userData: "", error: &serviceError)
         waitCompressIdle()
         check(fm.fileExists(atPath: dir.appendingPathComponent("이미 압축된.zip.zip").path), ".zip도 풀지 않고 압축")
-        check(compressPasswordAsks == 0, "'맥집에서 압축하기'는 비밀번호를 묻지 않음")
-        // '맥집에서 압축하기(암호)': 비밀번호 창에서 받은 비밀번호로 암호를 건다.
+        check(compressPasswordAsks == 0, "'맥집에서 압축하기'는 암호를 묻지 않음")
+        // '맥집에서 압축하기(암호)': 암호 창에서 받은 암호를 건다.
         let secretDir = dir.appendingPathComponent("암호")
         try? fm.createDirectory(at: secretDir, withIntermediateDirectories: true)
         let s1 = secretDir.appendingPathComponent("s.txt")
@@ -118,14 +127,14 @@ enum SelfTest {
         board.writeObjects([s1 as NSURL])
         provider.compressWithPasswordInMacZip(board, userData: "", error: &serviceError)
         waitCompressIdle()
-        check(compressPasswordAsks == 1, "암호 압축은 비밀번호를 물음: \(compressPasswordAsks)")
+        check(compressPasswordAsks == 1, "암호 압축은 암호 창을 띄움: \(compressPasswordAsks)")
         let secretZip = secretDir.appendingPathComponent("s.txt.zip")
         check((try? Archiver.inspect(zip: secretZip))?.isEncrypted == true, "암호 압축: 암호가 걸린 zip")
         if fm.fileExists(atPath: secretZip.path) {
             check((try? Archiver.extract(zip: secretZip, password: "pw1", progress: { _ in }, isCancelled: { false })) != nil,
-                  "암호 압축: 입력한 비밀번호로 풀림")
+                  "암호 압축: 입력한 암호로 풀림")
         }
-        // 비밀번호 창에서 [취소]하면 zip을 만들지 않고 알림도 없다.
+        // 암호 창에서 [취소]하면 zip을 만들지 않고 알림도 없다.
         compressIdle = false
         compressPasswordAnswers = [nil]
         let s2 = secretDir.appendingPathComponent("t.txt")
@@ -157,7 +166,7 @@ enum SelfTest {
             check(idle, "창 없이 풀기: 끝까지 진행")
             check(fm.fileExists(atPath: outDir.appendingPathComponent("pf/p.txt").path), "창 없이 풀기: 일반 zip 풀림")
             check(fm.fileExists(atPath: outDir.appendingPathComponent("ef/e.txt").path), "창 없이 풀기: 암호 zip 풀림")
-            check(passwordAsks == [false, true], "틀린 비밀번호면 다시 물음: \(passwordAsks)")
+            check(passwordAsks == [false, true], "틀린 암호면 다시 물음: \(passwordAsks)")
             check(reports.isEmpty, "성공하면 알림 없음: \(reports)")
             check({ if case .idle = model.phase { return true }; return false }(), "창 없이 풀기는 창 상태를 바꾸지 않음")
             check(progressShown > 0 && progressClosed, "진행 창 표시 후 닫힘: \(progressShown) \(progressClosed)")

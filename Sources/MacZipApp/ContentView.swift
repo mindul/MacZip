@@ -17,7 +17,7 @@ struct ContentView: View {
         }
         .padding(20)
         .frame(minWidth: 420, minHeight: 360)
-        // 압축 비밀번호 칸에 들어가면 영문 자판으로, 벗어나면 원래 자판으로.
+        // 압축 암호 칸에 들어가면 영문 자판으로, 벗어나면 원래 자판으로.
         .onChange(of: focusedPasswordField) { _, field in
             if field != nil { KeyboardLayout.enterASCIIField() } else { KeyboardLayout.leaveASCIIField() }
         }
@@ -94,20 +94,30 @@ struct ContentView: View {
         switch model.phase {
         case .ready(.compress, _):
             VStack(alignment: .leading, spacing: 8) {
-                SecureField("비밀번호 (비워 두면 암호 없음)", text: Binding(get: { model.password }, set: { model.updatePassword($0) }))
+                SecureField("암호 (비워 두면 암호 없이 압축)", text: Binding(get: { model.password }, set: { model.updatePassword($0) }))
                     .textFieldStyle(.roundedBorder)
                     .focused($focusedPasswordField, equals: .password)
-                SecureField("비밀번호 확인", text: Binding(get: { model.passwordConfirmation }, set: { model.updatePasswordConfirmation($0) }))
+                SecureField("암호 확인", text: Binding(get: { model.passwordConfirmation }, set: { model.updatePasswordConfirmation($0) }))
                     .textFieldStyle(.roundedBorder)
                     .focused($focusedPasswordField, equals: .confirmation)
                     .onSubmit { model.startCompress() }
+                HStack(spacing: 6) {
+                    Text("추천 암호 :")
+                        .foregroundStyle(.secondary)
+                    Text(verbatim: model.suggestedPassword)
+                        .font(.system(.body, design: .monospaced))
+                        .textSelection(.enabled)
+                    Button("복사") { NSPasteboard.general.copyPassword(model.suggestedPassword) }
+                        .controlSize(.small)
+                }
+                .lineLimit(1)
                 if model.rejectedPasswordInput {
-                    Text("비밀번호에는 영문·숫자·기호만 쓸 수 있습니다. 한글은 입력되지 않습니다.")
+                    Text("암호에는 영문·숫자·기호만 쓸 수 있습니다. 한글은 입력되지 않습니다.")
                         .font(.caption)
                         .foregroundStyle(.orange)
                 }
                 if model.passwordStatus == .mismatch && !model.passwordConfirmation.isEmpty {
-                    Text("비밀번호가 서로 다릅니다.")
+                    Text("암호가 서로 다릅니다.")
                         .font(.caption)
                         .foregroundStyle(.red)
                 }
@@ -155,13 +165,13 @@ struct ContentView: View {
         }
     }
 
-    // MARK: 비밀번호 시트
+    // MARK: 암호 시트
 
     private var passwordSheet: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("비밀번호가 필요합니다").font(.headline)
+            Text("암호가 필요합니다").font(.headline)
             Text(model.currentURLs.first?.lastPathComponent ?? "").foregroundStyle(.secondary)
-            SecureField("비밀번호", text: $sheetPassword)
+            SecureField("암호", text: $sheetPassword)
                 .textFieldStyle(.roundedBorder)
                 .focused($sheetFieldFocused)
                 .onSubmit(submitPassword)
@@ -182,7 +192,7 @@ struct ContentView: View {
             sheetPassword = ""
             sheetFieldFocused = true
         }
-        // 비밀번호 칸이 포커스를 받으면 영문 자판으로, 시트가 닫히면 원래 자판으로.
+        // 암호 칸이 포커스를 받으면 영문 자판으로, 시트가 닫히면 원래 자판으로.
         .onChange(of: sheetFieldFocused) { _, focused in
             if focused { KeyboardLayout.enterASCIIField() } else { KeyboardLayout.leaveASCIIField() }
         }

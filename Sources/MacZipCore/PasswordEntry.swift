@@ -1,6 +1,6 @@
 import Foundation
 
-/// 압축 비밀번호 두 번 입력의 상태.
+/// 압축 암호 두 번 입력의 상태.
 public enum PasswordEntry: Equatable, Sendable {
     /// 둘 다 비어 있음: 암호 없이 압축.
     case none
@@ -8,7 +8,7 @@ public enum PasswordEntry: Equatable, Sendable {
     case invalidCharacters
     /// 두 칸이 다름(한쪽만 비어 있는 경우 포함): 압축할 수 없음.
     case mismatch
-    /// 두 칸이 같음: 이 비밀번호로 암호화.
+    /// 두 칸이 같음: 이 암호로 암호화.
     case ok
 
     public static func check(password: String, confirmation: String) -> PasswordEntry {
@@ -17,8 +17,8 @@ public enum PasswordEntry: Equatable, Sendable {
         return password == confirmation ? .ok : .mismatch
     }
 
-    /// 윈도우 프로그램마다 비ASCII 비밀번호의 바이트 인코딩이 달라 열리지 않을 수 있으므로,
-    /// 압축 비밀번호는 출력 가능한 ASCII(0x20–0x7E: 영문·숫자·기호·공백)만 허용한다.
+    /// 윈도우 프로그램마다 비ASCII 암호의 바이트 인코딩이 달라 열리지 않을 수 있으므로,
+    /// 압축 암호는 출력 가능한 ASCII(0x20–0x7E: 영문·숫자·기호·공백)만 허용한다.
     public static func isAllowed(_ s: String) -> Bool {
         s.unicodeScalars.allSatisfy(isAllowedScalar)
     }
@@ -33,7 +33,7 @@ public enum PasswordEntry: Equatable, Sendable {
     }
 }
 
-/// 비밀번호 칸에 들어갈 때 키보드를 영문 자판으로 바꿀지 판단한다.
+/// 암호 칸에 들어갈 때 키보드를 영문 자판으로 바꿀지 판단한다.
 public enum KeyboardSwitchPolicy {
     /// - Parameters:
     ///   - isASCIICapable: 현재 입력 소스가 ASCII를 칠 수 있는지(TIS 속성).

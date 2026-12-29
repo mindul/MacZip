@@ -116,12 +116,12 @@ func archiverChecks() {
             Harness.expectEqual(xz.extractedCount, 0, "빈 zip 해제")
             Harness.expect(children(xz.output).isEmpty, "빈 출력 폴더")
 
-            // 비밀번호 오류
+            // 암호 오류
             let encZip = try rawZip([e("s.txt", "secret", pw: "right")], "enc.zip")
-            Harness.expectThrows({ _ = try extract(encZip, "wrong") }, matching: isErr(.wrongPassword), "틀린 비밀번호")
-            Harness.expectThrows({ _ = try extract(encZip, nil) }, matching: isErr(.passwordRequired), "비밀번호 필요")
-            Harness.expect(!children(dir).contains("enc") && noTemp(dir), "비밀번호 오류 후 아무것도 남지 않음")
-            Harness.expectEqual(try extract(encZip, "right").extractedCount, 1, "올바른 비밀번호")
+            Harness.expectThrows({ _ = try extract(encZip, "wrong") }, matching: isErr(.wrongPassword), "틀린 암호")
+            Harness.expectThrows({ _ = try extract(encZip, nil) }, matching: isErr(.passwordRequired), "암호 필요")
+            Harness.expect(!children(dir).contains("enc") && noTemp(dir), "암호 오류 후 아무것도 남지 않음")
+            Harness.expectEqual(try extract(encZip, "right").extractedCount, 1, "올바른 암호")
 
             // 악의적 경로, CRC 오류
             let outside = "/tmp/maczip-evil-\(UUID().uuidString).txt"

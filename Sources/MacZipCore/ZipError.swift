@@ -44,9 +44,9 @@ extension ZipError {
         case .unsupportedAES:
             return "맥집이 지원하지 않는 AES 암호화 형식입니다. 다른 압축 프로그램으로 풀어 보세요."
         case .passwordRequired:
-            return "비밀번호가 필요합니다."
+            return "암호가 필요합니다."
         case .wrongPassword:
-            return "비밀번호가 맞지 않습니다. Caps Lock이 켜져 있지 않은지, 대소문자를 정확히 입력했는지 확인해 주세요."
+            return "암호가 맞지 않습니다. Caps Lock이 켜져 있지 않은지, 대소문자를 정확히 입력했는지 확인해 주세요."
         case let .crcMismatch(entry):
             return "파일이 손상되었습니다: \(entry). 파일을 다시 받아 보세요."
         case let .unsafePath(name):

@@ -49,7 +49,7 @@ func reviewFixChecks() {
             Harness.expectThrows({ _ = try extract(rawZip([
                 RawZipEntry(nameBytes: Array("s.txt".utf8), data: blob, passwordBytes: Array("right".utf8)),
                 RawZipEntry(nameBytes: Array("t.txt".utf8), data: blob, passwordBytes: Array("right".utf8)),
-            ]), "wrong") }, matching: { ($0 as? ZipError) == .wrongPassword }, "틀린 비밀번호는 여전히 wrongPassword")
+            ]), "wrong") }, matching: { ($0 as? ZipError) == .wrongPassword }, "틀린 암호는 여전히 wrongPassword")
 
             // Important 4: 읽을 수 없는 하위 폴더가 있으면 조용히 빠뜨리지 않고 실패
             let src = dir.appendingPathComponent("src")
@@ -62,17 +62,17 @@ func reviewFixChecks() {
             Harness.expect(!fm.fileExists(atPath: dir.appendingPathComponent("src.zip").path), "반쪽 zip 없음")
             try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: src.appendingPathComponent("locked").path)
 
-            // Important 5: 실패 사유를 사용자 문구로, AES 전용 zip은 비밀번호를 묻지 않음
+            // Important 5: 실패 사유를 사용자 문구로, AES 전용 zip은 암호를 묻지 않음
             let aesZip = try rawZip([RawZipEntry(nameBytes: Array("aes.txt".utf8), flags: 0x1, data: Data("x".utf8), method: 99)])
-            Harness.expectEqual(try Archiver.inspect(zip: aesZip).isEncrypted, false, "AES 전용은 비밀번호 대상 아님")
+            Harness.expectEqual(try Archiver.inspect(zip: aesZip).isEncrypted, false, "AES 전용은 암호 대상 아님")
             Harness.expectThrows({ _ = try extract(aesZip) }, matching: {
                 ($0 as? ZipError)?.userMessage.contains("AES 암호화는 지원하지 않습니다") == true
             }, "AES 사유 표시")
             let lzma = try extract(rawZip([RawZipEntry(nameBytes: Array("l.txt".utf8), data: Data("x".utf8), method: 14),
                                            RawZipEntry(nameBytes: Array("ok.txt".utf8), data: Data("x".utf8))]))
             Harness.expect(lzma.failureSummary?.contains("지원하지 않는 압축 방식") == true, "압축 방식 사유 표시")
-            Harness.expect(ZipError.wrongPassword.userMessage.hasPrefix("비밀번호가 맞지 않습니다."), "오류 문구")
-            Harness.expect(ZipError.wrongPassword.userMessage.contains("Caps Lock"), "틀린 비밀번호는 확인할 점 안내")
+            Harness.expect(ZipError.wrongPassword.userMessage.hasPrefix("암호가 맞지 않습니다."), "오류 문구")
+            Harness.expect(ZipError.wrongPassword.userMessage.contains("Caps Lock"), "틀린 암호는 확인할 점 안내")
             Harness.expect(ZipError.io("x").userMessage.contains("디스크 공간"), "쓰기 실패는 확인할 점 안내")
 
             // (재분류) 비트 3이 켜져 있어도 CRC 상위 바이트를 검사 바이트로 쓴 zip을 연다

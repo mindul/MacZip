@@ -2,19 +2,19 @@ import AppKit
 import MacZipCore
 
 /// 맥집 창을 띄우지 않고 바로 압축한다(Finder '맥집에서 압축하기', '맥집에서 압축하기(암호)').
-/// '압축하기'는 비밀번호 없이, '압축하기(암호)'는 비밀번호 창으로 비밀번호를 받은 뒤 고른 항목 옆에 zip을 만든다. 파일 하나(또는 폴더 하나)면 그 이름으로,
+/// '압축하기'는 암호 없이, '압축하기(암호)'는 창에서 암호를 받은 뒤 고른 항목 옆에 zip을 만든다. 파일 하나(또는 폴더 하나)면 그 이름으로,
 /// 여러 개면 상위 폴더 이름으로 만든다. 오류가 났을 때만 알림을 띄우고,
 /// progressDelay보다 오래 걸리면 진행 창([취소] 포함)을 띄운다.
 @MainActor
 final class BackgroundCompressor {
-    /// 압축 비밀번호와 암호 방식.
+    /// 압축 암호와 암호 방식.
     struct PasswordChoice {
         let password: String
         let encryption: EncryptionMethod
     }
 
     struct UI {
-        /// 압축 비밀번호를 묻는다. nil이면 사용자가 취소한 것이라 그 압축은 하지 않는다.
+        /// 압축 암호를 묻는다. nil이면 사용자가 취소한 것이라 그 압축은 하지 않는다.
         var askPassword: @MainActor (_ zipName: String) -> PasswordChoice?
         /// 실패를 알린다. 성공하면 호출하지 않는다.
         var report: @MainActor (_ message: String) -> Void
@@ -43,7 +43,7 @@ final class BackgroundCompressor {
     }
 
     /// 고른 항목들을 zip 하나로 압축한다. 선택이 .zip 파일이어도 풀지 않고 압축한다.
-    /// withPassword면 압축하기 전에 비밀번호 창을 띄운다.
+    /// withPassword면 압축하기 전에 암호 창을 띄운다.
     func enqueue(_ urls: [URL], withPassword: Bool = false) {
         guard !urls.isEmpty else { return }
         appLog.notice("창 없이 압축 요청: 항목 \(urls.count)개, 암호 \(withPassword)")
@@ -81,7 +81,7 @@ final class BackgroundCompressor {
         var encryption = EncryptionMethod.aes256
         if withPassword {
             guard let choice = modal({ ui.askPassword(name) }), !choice.password.isEmpty else {
-                appLog.notice("창 없이 압축: 비밀번호 입력 취소")
+                appLog.notice("창 없이 압축: 암호 입력 취소")
                 next()
                 return
             }
@@ -163,7 +163,7 @@ extension BackgroundCompressor.UI {
     }
 }
 
-/// Finder '맥집에서 압축하기(암호)'의 비밀번호 창: 비밀번호 두 칸, 암호 방식, [압축]/[취소].
+/// Finder '맥집에서 압축하기(암호)'의 암호 창: 암호 두 칸, 암호 방식, [압축]/[취소].
 /// 두 칸이 같아야 [압축]이 눌린다. 영문·숫자·기호 외의 글자는 지우고 안내한다(맥집 창과 같은 규칙).
 @MainActor
 final class CompressPasswordDialog: NSObject, NSTextFieldDelegate {
@@ -172,6 +172,8 @@ final class CompressPasswordDialog: NSObject, NSTextFieldDelegate {
 
     private let passwordField = ASCIISecureTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
     private let confirmField = ASCIISecureTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
+    /// 창을 띄울 때마다 새로 만드는 추천 암호.
+    private let suggestedPassword = PasswordSuggestion.make()
     private let statusLabel = NSTextField(wrappingLabelWithString: "")
     private let aesButton = NSButton(radioButtonWithTitle: "AES-256 (반디집·7-Zip)", target: nil, action: nil)
     private let zipCryptoButton = NSButton(radioButtonWithTitle: "ZipCrypto (윈도우 탐색기)", target: nil, action: nil)
@@ -181,11 +183,11 @@ final class CompressPasswordDialog: NSObject, NSTextFieldDelegate {
     func run(zipName: String) -> BackgroundCompressor.PasswordChoice? {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
-        alert.messageText = "압축 비밀번호"
-        alert.informativeText = "‘\(zipName)’에 걸 비밀번호를 두 번 입력하세요.\n영문·숫자·기호만 쓸 수 있어요."
+        alert.messageText = "압축 암호"
+        alert.informativeText = "‘\(zipName)’에 걸 암호를 두 번 입력하세요.\n영문·숫자·기호만 쓸 수 있어요."
 
-        passwordField.placeholderString = "비밀번호"
-        confirmField.placeholderString = "비밀번호 확인"
+        passwordField.placeholderString = "암호"
+        confirmField.placeholderString = "암호 확인"
         for field in [passwordField, confirmField] { field.delegate = self }
         passwordField.nextKeyView = confirmField
         confirmField.nextKeyView = passwordField
@@ -200,7 +202,7 @@ final class CompressPasswordDialog: NSObject, NSTextFieldDelegate {
 
         let methodLabel = NSTextField(labelWithString: "암호 방식")
         methodLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        let stack = NSStackView(views: [passwordField, confirmField, statusLabel, methodLabel, aesButton, zipCryptoButton])
+        let stack = NSStackView(views: [passwordField, confirmField, suggestionRow(), statusLabel, methodLabel, aesButton, zipCryptoButton])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 6
@@ -226,6 +228,24 @@ final class CompressPasswordDialog: NSObject, NSTextFieldDelegate {
         return .init(password: passwordField.stringValue, encryption: encryption)
     }
 
+    /// "추천 암호 : ○○○ [복사]" 한 줄. 값만 드래그해서 복사할 수도 있다.
+    private func suggestionRow() -> NSView {
+        let label = NSTextField(labelWithString: "추천 암호 :")
+        label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        label.textColor = .secondaryLabelColor
+        let value = NSTextField(labelWithString: suggestedPassword)
+        value.font = .monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        value.isSelectable = true
+        let copyButton = NSButton(title: "복사", target: self, action: #selector(copySuggestion))
+        copyButton.controlSize = .small
+        copyButton.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        let row = NSStackView(views: [label, value, copyButton])
+        row.spacing = 6
+        return row
+    }
+
+    @objc private func copySuggestion() { NSPasteboard.general.copyPassword(suggestedPassword) }
+
     @objc private func encryptionChanged(_ sender: NSButton) {
         aesButton.state = sender === aesButton ? .on : .off
         zipCryptoButton.state = sender === zipCryptoButton ? .on : .off
@@ -247,14 +267,22 @@ final class CompressPasswordDialog: NSObject, NSTextFieldDelegate {
         let status = PasswordEntry.check(password: password, confirmation: confirmation)
         compressButton?.isEnabled = status == .ok
         if rejectedInput {
-            statusLabel.stringValue = "비밀번호에는 영문·숫자·기호만 쓸 수 있습니다. 한글은 입력되지 않습니다."
+            statusLabel.stringValue = "암호에는 영문·숫자·기호만 쓸 수 있습니다. 한글은 입력되지 않습니다."
             statusLabel.textColor = .systemOrange
         } else if status == .mismatch, !confirmation.isEmpty {
-            statusLabel.stringValue = "비밀번호가 서로 다릅니다."
+            statusLabel.stringValue = "암호가 서로 다릅니다."
             statusLabel.textColor = .systemRed
         } else {
             statusLabel.stringValue = " "
             statusLabel.textColor = .secondaryLabelColor
         }
+    }
+}
+
+extension NSPasteboard {
+    /// 추천 암호를 클립보드에 넣는다.
+    func copyPassword(_ password: String) {
+        clearContents()
+        setString(password, forType: .string)
     }
 }

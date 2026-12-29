@@ -38,16 +38,18 @@ final class AppModel {
     }
 
     var phase: Phase = .idle
-    /// 압축 비밀번호. 화면 입력은 반드시 updatePassword(_:)를 거쳐 걸러진다.
+    /// 압축 암호. 화면 입력은 반드시 updatePassword(_:)를 거쳐 걸러진다.
     /// (didSet으로 거르면 @Observable 속성에서 자기 자신을 무한히 다시 부르는 문제가 있어 쓰지 않는다.)
     private(set) var password = ""
     private(set) var passwordConfirmation = ""
+    /// 압축할 항목을 고를 때마다 새로 만드는 추천 암호. 입력하는 동안에는 바뀌지 않는다.
+    private(set) var suggestedPassword = ""
     /// 허용되지 않는 문자를 지운 적이 있으면 안내 문구를 보여 준다.
     private(set) var rejectedPasswordInput = false
     /// 압축 암호 방식. 기본은 AES-256이며, 고른 값은 앱을 끌 때까지 유지한다(reset에서 되돌리지 않음).
     var encryption: EncryptionMethod = .aes256
 
-    /// 압축 비밀번호 입력: 영문·숫자·기호 외의 문자는 지우고 저장한다.
+    /// 압축 암호 입력: 영문·숫자·기호 외의 문자는 지우고 저장한다.
     func updatePassword(_ value: String) { password = allowedPassword(value) }
     func updatePasswordConfirmation(_ value: String) { passwordConfirmation = allowedPassword(value) }
 
@@ -86,6 +88,7 @@ final class AppModel {
         currentURLs = urls
         switch mode {
         case .compress:
+            suggestedPassword = PasswordSuggestion.make()
             phase = .ready(.compress, urls)
         case .extract:
             prepareExtract(urls)
@@ -111,6 +114,7 @@ final class AppModel {
         guard !isWorking, !urls.isEmpty else { return }
         reset()
         currentURLs = urls
+        suggestedPassword = PasswordSuggestion.make()
         phase = .ready(.compress, urls)
     }
 
@@ -122,6 +126,7 @@ final class AppModel {
         let pw = status == .ok ? password : nil
         password = ""
         passwordConfirmation = ""
+        suggestedPassword = ""
         run(.compress, urls, password: pw)
     }
 
@@ -144,6 +149,7 @@ final class AppModel {
         phase = .idle
         password = ""
         passwordConfirmation = ""
+        suggestedPassword = ""
         rejectedPasswordInput = false
         KeyboardLayout.leaveASCIIField()
         passwordError = nil

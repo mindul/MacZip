@@ -24,12 +24,12 @@ func zipCryptoChecks() {
             Harness.expect(data == plain, "왕복 복원 (\(size)바이트)")
         }
 
-        // 틀린 비밀번호는 검사 바이트가 (대부분) 달라야 함
+        // 틀린 암호는 검사 바이트가 (대부분) 달라야 함
         let enc = ZipCryptoEncryptor(password: pw, checkByte: 0x5C)
         let mismatches = (0..<20).filter { i in
             ZipCryptoDecryptor(password: Array("wrong\(i)".utf8), header: enc.header).checkByte != 0x5C
         }.count
-        Harness.expect(mismatches >= 1, "틀린 비밀번호 20개 중 최소 1개는 검사 바이트가 달라야 함")
+        Harness.expect(mismatches >= 1, "틀린 암호 20개 중 최소 1개는 검사 바이트가 달라야 함")
 
         // 교차 검증: Python zipfile 복호화기
         let plain = Data("안녕하세요 MacZip ZipCrypto 교차 검증".utf8)
@@ -40,7 +40,7 @@ func zipCryptoChecks() {
                    [], input: Data(e2.header) + body)
         Harness.expectEqual(r.out, plain.map { String(format: "%02x", $0) }.joined(), "Python 복호화 결과 \(r.err)")
 
-        // 비밀번호 후보
+        // 암호 후보
         Harness.expectEqual(ZipPassword.candidates("abc"), [[0x61, 0x62, 0x63]], "ASCII 후보")
         let ko = ZipPassword.candidates("한글")
         Harness.expectEqual(ko.count, 3, "한글 후보 수")

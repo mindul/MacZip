@@ -10,7 +10,7 @@ let appLog = Logger(subsystem: "dev.maczip.app", category: "service")
 /// 두 서비스 모두 맥집 창을 띄우지 않는다.
 /// - '맥집에서 압축하기'(compressInMacZip): 고른 항목은 .zip이어도 항상 압축한다.
 ///   하나면 그 이름으로, 여러 개면 상위 폴더 이름으로 바로 zip을 만든다.
-/// - '맥집에서 압축하기(암호)'(compressWithPasswordInMacZip): 위와 같되, 비밀번호 창을 먼저 띄운다.
+/// - '맥집에서 압축하기(암호)'(compressWithPasswordInMacZip): 위와 같되, 암호 창을 먼저 띄운다.
 /// - '맥집에서 압축 풀기'(extractInMacZip): .zip 파일에만 메뉴가 뜨며, 차례로 푼다.
 final class ServiceProvider: NSObject {
     private let compressor: BackgroundCompressor
@@ -139,7 +139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// 창을 닫으면 종료. 단, 창 없이 풀거나 압축하는 중에는 끄지 않는다:
-    /// 그때는 비밀번호 창·알림 창이 유일한 창이라, 그 창을 닫자마자 앱이 꺼져 작업이 말없이 끊긴다.
+    /// 그때는 암호 창·알림 창이 유일한 창이라, 그 창을 닫자마자 앱이 꺼져 작업이 말없이 끊긴다.
     /// 작업이 끝나면 quitIfNoWindow가 종료한다.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         if isBackgroundBusy { appLog.notice("마지막 창 닫힘: 작업 중이라 종료하지 않음") }

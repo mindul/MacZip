@@ -68,7 +68,7 @@ public struct ArchiveInfo: Sendable {
 }
 
 extension ZipEntry {
-    /// 풀 때 비밀번호가 필요한 항목(ZipCrypto, 또는 지원하는 AES). 지원하지 않는 AES 형식은 제외.
+    /// 풀 때 암호가 필요한 항목(ZipCrypto, 또는 지원하는 AES). 지원하지 않는 AES 형식은 제외.
     var needsPassword: Bool {
         isEncrypted && (!usesAES || aes.flatMap { WinZipAES.sizes(strength: $0.strength) } != nil)
     }
@@ -314,7 +314,7 @@ public enum Archiver {
                     try record(e, for: entry)
                 }
             }
-            // 암호화 항목이 하나도 안 풀리고 전부 '손상'이면 틀린 비밀번호의 우연 일치로 본다.
+            // 암호화 항목이 하나도 안 풀리고 전부 '손상'이면 틀린 암호의 우연 일치로 본다.
             if encryptedOK == 0 && encryptedDamaged > 0 { throw ZipError.wrongPassword }
             for link in pendingLinks {
                 if isCancelled() { throw ZipError.cancelled }

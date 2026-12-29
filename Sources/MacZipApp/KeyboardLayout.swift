@@ -3,12 +3,12 @@ import Carbon
 import MacZipCore
 import os
 
-/// 압축 비밀번호 칸에서 키보드를 영문 자판으로 바꾸고, 벗어나면 원래 자판으로 되돌린다.
+/// 압축 암호 칸에서 키보드를 영문 자판으로 바꾸고, 벗어나면 원래 자판으로 되돌린다.
 @MainActor
 enum KeyboardLayout {
     private static var saved: TISInputSource?
 
-    /// 비밀번호 칸에 들어갈 때 호출. 현재 자판이 한글 등이면 ASCII 자판(예: ABC)으로 바꾼다.
+    /// 암호 칸에 들어갈 때 호출. 현재 자판이 한글 등이면 ASCII 자판(예: ABC)으로 바꾼다.
     /// macOS의 '문서마다 입력 소스 자동 전환'이나 창이 키 창이 되는 과정에서 한글로 되돌려질 수 있어,
     /// 잠시 동안 몇 번 더 확인해서 다시 영문으로 맞춘다.
     static func enterASCIIField() {
@@ -30,7 +30,7 @@ enum KeyboardLayout {
         if result == noErr, saved == nil { saved = current }
     }
 
-    /// 비밀번호 칸을 벗어날 때 호출. 바꿨던 경우에만 원래 자판으로 되돌린다.
+    /// 암호 칸을 벗어날 때 호출. 바꿨던 경우에만 원래 자판으로 되돌린다.
     static func leaveASCIIField() {
         guard let previous = saved else { appLog.notice("자판 복원 없음"); return }
         saved = nil
@@ -44,7 +44,7 @@ enum KeyboardLayout {
     }
 }
 
-/// 칸에 들어가면 영문 자판으로 바꾸는 비밀번호 입력 칸(창 없이 풀 때의 비밀번호 대화상자용).
+/// 칸에 들어가면 영문 자판으로 바꾸는 암호 입력 칸(창 없이 풀 때의 암호 대화상자용).
 /// 칸이 포커스를 받는 도중에는 자판 전환이 덮어써질 수 있어, 한 박자 뒤에 바꾼다.
 final class ASCIISecureTextField: NSSecureTextField {
     override func becomeFirstResponder() -> Bool {

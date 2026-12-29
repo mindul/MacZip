@@ -68,10 +68,10 @@ func zipReaderChecks() {
             Harness.expect(encEntry.isEncrypted, "암호화 표시")
             let out1 = dir.appendingPathComponent("o1")
             Harness.expectThrows({ try encReader.extract(encEntry, to: out1, password: nil, isCancelled: { false }, bytesProcessed: { _ in }) },
-                                 matching: isErr(.passwordRequired), "비밀번호 필요")
+                                 matching: isErr(.passwordRequired), "암호 필요")
             Harness.expectThrows({ try encReader.extract(encEntry, to: out1, password: "wrong", isCancelled: { false }, bytesProcessed: { _ in }) },
-                                 matching: isErr(.wrongPassword), "틀린 비밀번호")
-            Harness.expect(!FileManager.default.fileExists(atPath: out1.path), "틀린 비밀번호 후 파일 없음")
+                                 matching: isErr(.wrongPassword), "틀린 암호")
+            Harness.expect(!FileManager.default.fileExists(atPath: out1.path), "틀린 암호 후 파일 없음")
 
             let badCRC = try ZipReader(url: zipOf([RawZipEntry(nameBytes: Array("bad.txt".utf8), data: hello, crcOverride: 0xDEAD_BEEF)]))
             let out2 = dir.appendingPathComponent("o2")
@@ -93,10 +93,10 @@ func zipReaderChecks() {
             Harness.expectThrows({ try aes.extract(aes.entries[0], to: dir.appendingPathComponent("o3"), password: "x", isCancelled: { false }, bytesProcessed: { _ in }) },
                                  matching: isErr(.unsupportedAES(entry: "aes.txt")), "AES 미지원")
 
-            // (Review Focus 1) CP949·UTF-8 비밀번호 바이트 모두 같은 문자열로 열림
+            // (Review Focus 1) CP949·UTF-8 암호 바이트 모두 같은 문자열로 열림
             for (label, bytes) in [("CP949", cp949Bytes("한글비번")), ("UTF-8", Array("한글비번".utf8))] {
                 let u = try zipOf([RawZipEntry(nameBytes: Array("k.txt".utf8), data: hello, passwordBytes: bytes)])
-                Harness.expect((try? readAll(u, dir, password: "한글비번")) == ["k.txt": hello], "한글 비밀번호 \(label)")
+                Harness.expect((try? readAll(u, dir, password: "한글비번")) == ["k.txt": hello], "한글 암호 \(label)")
             }
 
             // (Review Focus 5) 빈 zip, 빈 디렉터리 항목

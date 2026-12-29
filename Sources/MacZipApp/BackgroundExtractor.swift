@@ -2,7 +2,7 @@ import AppKit
 import MacZipCore
 
 /// 맥집 창을 띄우지 않고 zip을 차례로 푼다(Finder '맥집에서 압축 풀기', '다음으로 열기').
-/// 비밀번호·대용량 확인·오류 알림이 필요할 때만 작은 대화상자를 띄우고,
+/// 암호·대용량 확인·오류 알림이 필요할 때만 작은 대화상자를 띄우고,
 /// progressDelay보다 오래 걸리면 진행 창([취소] 포함)을 띄운다.
 @MainActor
 final class BackgroundExtractor {
@@ -20,7 +20,7 @@ final class BackgroundExtractor {
     }
 
     struct UI {
-        /// 비밀번호 요청. retry는 직전 비밀번호가 틀렸는지. nil이나 빈 값이면 그 zip은 건너뛴다.
+        /// 암호 요청. retry는 직전 암호가 틀렸는지. nil이나 빈 값이면 그 zip은 건너뛴다.
         var askPassword: @MainActor (_ zipName: String, _ retry: Bool) -> String?
         /// 풀면 매우 커지는 zip을 계속 풀지 확인한다.
         var confirmLarge: @MainActor (_ zipName: String, _ bytes: UInt64) -> Bool
@@ -197,10 +197,10 @@ extension BackgroundExtractor.UI {
             askPassword: { name, retry in
                 NSApp.activate(ignoringOtherApps: true)
                 let alert = NSAlert()
-                alert.messageText = retry ? "비밀번호가 맞지 않습니다" : "비밀번호가 필요합니다"
+                alert.messageText = retry ? "암호가 맞지 않습니다" : "암호가 필요합니다"
                 alert.informativeText = retry
-                    ? "‘\(name)’의 비밀번호를 다시 입력하세요.\nCaps Lock이 켜져 있지 않은지, 대소문자를 정확히 입력했는지 확인해 주세요."
-                    : "‘\(name)’의 비밀번호를 입력하세요."
+                    ? "‘\(name)’의 암호를 다시 입력하세요.\nCaps Lock이 켜져 있지 않은지, 대소문자를 정확히 입력했는지 확인해 주세요."
+                    : "‘\(name)’의 암호를 입력하세요."
                 let field = ASCIISecureTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
                 alert.accessoryView = field
                 alert.addButton(withTitle: "풀기")

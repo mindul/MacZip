@@ -43,8 +43,8 @@ func zipWriterChecks() {
             let (encEntries, encErr) = pyInspect(encZip, password: "pw1234")
             Harness.expectEqual(encEntries?.map(\.sha) ?? [], [sha256Hex(bigData), sha256Hex(repData)], "Python 복호화 \(encErr)")
             Harness.expect(encEntries?.allSatisfy { $0.flag & 0x1 != 0 } ?? false, "암호화 플래그")
-            Harness.expectEqual(sh("/usr/bin/unzip", ["-tq", "-P", "pw1234", encZip.path]).status, 0, "unzip -P 올바른 비밀번호")
-            Harness.expect(sh("/usr/bin/unzip", ["-tq", "-P", "wrong", encZip.path]).status != 0, "unzip -P 틀린 비밀번호는 실패")
+            Harness.expectEqual(sh("/usr/bin/unzip", ["-tq", "-P", "pw1234", encZip.path]).status, 0, "unzip -P 올바른 암호")
+            Harness.expect(sh("/usr/bin/unzip", ["-tq", "-P", "wrong", encZip.path]).status != 0, "unzip -P 틀린 암호는 실패")
 
             // store 대상: 크기 0, 압축된 확장자
             let empty = dir.appendingPathComponent("empty"), inner = dir.appendingPathComponent("inner.zip")

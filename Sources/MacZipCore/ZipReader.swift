@@ -159,7 +159,7 @@ public final class ZipReader {
                 }
             }
         }
-        // 검사 바이트는 맞았는데 내용이 깨졌으면 항목 손상으로 본다(드물게 틀린 비밀번호의 우연 일치일 수 있으며,
+        // 검사 바이트는 맞았는데 내용이 깨졌으면 항목 손상으로 본다(드물게 틀린 암호의 우연 일치일 수 있으며,
         // 그 경우는 Archiver가 압축 파일 전체 기준으로 wrongPassword로 바꾼다).
         if let damaged { throw damaged }
         throw ZipError.wrongPassword

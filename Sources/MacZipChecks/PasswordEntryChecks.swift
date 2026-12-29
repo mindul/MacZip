@@ -7,11 +7,11 @@ func passwordEntryChecks() {
         Harness.expectEqual(PasswordEntry.check(password: "pw1234", confirmation: "pw1234"), .ok, "일치")
         Harness.expectEqual(PasswordEntry.check(password: "pw1234", confirmation: "pw123"), .mismatch, "불일치")
         Harness.expectEqual(PasswordEntry.check(password: "pw1234", confirmation: ""), .mismatch, "확인 칸이 비면 불일치")
-        Harness.expectEqual(PasswordEntry.check(password: "", confirmation: "x"), .mismatch, "비밀번호 칸만 비면 불일치")
+        Harness.expectEqual(PasswordEntry.check(password: "", confirmation: "x"), .mismatch, "암호 칸만 비면 불일치")
         Harness.expectEqual(PasswordEntry.check(password: "한글비번", confirmation: "한글비번".decomposedStringWithCanonicalMapping),
-                            .invalidCharacters, "한글 비밀번호는 허용 안 함")
+                            .invalidCharacters, "한글 암호는 허용 안 함")
 
-        // 압축 비밀번호는 영문·숫자·키보드 기호(ASCII 0x20–0x7E)만 허용
+        // 압축 암호는 영문·숫자·키보드 기호(ASCII 0x20–0x7E)만 허용
         Harness.expectEqual(PasswordEntry.check(password: "Pa$$ w0rd!~", confirmation: "Pa$$ w0rd!~"), .ok, "ASCII 기호·공백 허용")
         Harness.expectEqual(PasswordEntry.check(password: "pw한", confirmation: "pw한"), .invalidCharacters, "한글 섞임")
         Harness.expectEqual(PasswordEntry.check(password: "pw🙂", confirmation: "pw🙂"), .invalidCharacters, "이모지")
@@ -21,6 +21,17 @@ func passwordEntryChecks() {
         Harness.expect(PasswordEntry.isAllowed("Abc123!@#"), "허용 판정")
         Harness.expect(!PasswordEntry.isAllowed("가"), "비허용 판정")
 
+        // 추천 암호: 10자, 소문자·숫자·특수문자 각 1개 이상, 압축 암호 규칙 통과
+        let suggestions = (0..<5000).map { _ in PasswordSuggestion.make() }
+        let pool = PasswordSuggestion.lowercase + PasswordSuggestion.digits + PasswordSuggestion.symbols
+        Harness.expect(suggestions.allSatisfy { $0.count == 10 }, "추천: 10자")
+        for group in [PasswordSuggestion.lowercase, PasswordSuggestion.digits, PasswordSuggestion.symbols] {
+            Harness.expect(suggestions.allSatisfy { $0.contains { group.contains($0) } }, "추천: \(group) 중 1개 이상")
+        }
+        Harness.expect(suggestions.allSatisfy { $0.allSatisfy { pool.contains($0) } }, "추천: 정한 글자만 사용")
+        Harness.expect(suggestions.allSatisfy { PasswordEntry.check(password: $0, confirmation: $0) == .ok }, "추천: 암호 규칙 통과")
+        Harness.expectEqual(Set(suggestions).count, suggestions.count, "추천: 매번 다름")
+
         // 키보드 자동 전환 판단
         Harness.expect(KeyboardSwitchPolicy.shouldSwitchToASCII(isASCIICapable: false, languages: ["ko"]), "한글 입력기 → 전환")
         Harness.expect(KeyboardSwitchPolicy.shouldSwitchToASCII(isASCIICapable: true, languages: ["ko"]), "한국어 계열이면 ASCII 가능이어도 전환")
@@ -29,9 +40,9 @@ func passwordEntryChecks() {
     }
 }
 
-/// 한글 자판 상태에서 영문 비밀번호를 친 경우(예: k1234 → ㅏ1234)에도 풀리는지.
+/// 한글 자판 상태에서 영문 암호를 친 경우(예: k1234 → ㅏ1234)에도 풀리는지.
 func koreanKeyboardPasswordChecks() {
-    Harness.suite("한글 자판으로 친 비밀번호") {
+    Harness.suite("한글 자판으로 친 암호") {
         // 두벌식 → 실제로 누른 영문 키
         Harness.expectEqual(KoreanKeyboard.qwertyKeys(for: "ㅏ1234"), "k1234", "홀모음")
         Harness.expectEqual(KoreanKeyboard.qwertyKeys(for: "가나다"), "rkskek", "음절")
@@ -40,7 +51,7 @@ func koreanKeyboardPasswordChecks() {
         Harness.expectEqual(KoreanKeyboard.qwertyKeys(for: "가나다".decomposedStringWithCanonicalMapping), "rkskek", "NFD 입력")
         Harness.expectEqual(KoreanKeyboard.qwertyKeys(for: "abc123"), nil, "한글이 없으면 변환 없음")
         Harness.expect(ZipPassword.candidates("ㅏ1234").contains(Array("k1234".utf8)), "풀기 후보에 영문 키 포함")
-        Harness.expectEqual(ZipPassword.candidates("k1234"), [Array("k1234".utf8)], "영문 비밀번호는 후보 하나")
+        Harness.expectEqual(ZipPassword.candidates("k1234"), [Array("k1234".utf8)], "영문 암호는 후보 하나")
 
         try withTempDir { dir in
             let src = dir.appendingPathComponent("a.txt")
@@ -54,11 +65,11 @@ func koreanKeyboardPasswordChecks() {
                 let r = try ZipReader(url: zip)
                 let dest = dir.appendingPathComponent("out-\(method)")
                 try r.extract(r.entries[0], to: dest, password: "ㅏ1234", isCancelled: { false }, bytesProcessed: { _ in })
-                Harness.expect((try? Data(contentsOf: dest)) == Data("내용".utf8), "\(method): 한글 자판으로 친 비밀번호로 풀림")
+                Harness.expect((try? Data(contentsOf: dest)) == Data("내용".utf8), "\(method): 한글 자판으로 친 암호로 풀림")
                 Harness.expectThrows({
                     try r.extract(r.entries[0], to: dir.appendingPathComponent("bad-\(method)"), password: "ㅏ1235",
                                   isCancelled: { false }, bytesProcessed: { _ in })
-                }, matching: { $0 is ZipError }, "\(method): 틀린 비밀번호는 여전히 실패")
+                }, matching: { $0 is ZipError }, "\(method): 틀린 암호는 여전히 실패")
             }
         }
     }

@@ -104,13 +104,13 @@ func symlinkChecks() {
             Harness.expectEqual(children(evil), ["evil", "evil.zip"], "결과 폴더 밖에 아무것도 없음")
             Harness.expect(!fm.fileExists(atPath: dir.appendingPathComponent("x").path), "상위 폴더에 아무것도 없음")
 
-            // 암호 걸린 링크: 틀린 비밀번호면 링크를 만들지 않는다.
+            // 암호 걸린 링크: 틀린 암호면 링크를 만들지 않는다.
             let encZip = evil.appendingPathComponent("enc.zip")
             try buildRawZip([linkEntry("l", "target", password: Array("right".utf8))]).write(to: encZip)
             Harness.expectThrows({ _ = try Archiver.extract(zip: encZip, password: "wrong", progress: { _ in }, isCancelled: { false }) },
-                                 matching: { ($0 as? ZipError) == .wrongPassword }, "암호 링크: 틀린 비밀번호")
+                                 matching: { ($0 as? ZipError) == .wrongPassword }, "암호 링크: 틀린 암호")
             let ok = try Archiver.extract(zip: encZip, password: "right", progress: { _ in }, isCancelled: { false })
-            Harness.expectEqual(linkTarget(ok.output.appendingPathComponent("l")), "target", "암호 링크: 맞는 비밀번호")
+            Harness.expectEqual(linkTarget(ok.output.appendingPathComponent("l")), "target", "암호 링크: 맞는 암호")
         }
     }
 }
